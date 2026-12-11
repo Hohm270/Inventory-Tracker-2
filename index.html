@@ -577,7 +577,8 @@ td{padding:8px 9px;vertical-align:middle}
           <button class="btn btn-primary" style="width:100%;padding:10px;font-size:13px;font-weight:600" onclick="startJob()">Start Job</button>
         </div>
         <div id="jobOtherOpenJobsSection" style="display:none;background:#162030;border:1px solid #1e3248;border-radius:9px;padding:12px;margin-bottom:12px">
-          <div style="font-size:11px;font-weight:700;color:#6b8fad;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Other Engineers' Open Jobs</div>
+          <div style="font-size:11px;font-weight:700;color:#6b8fad;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Other Open Jobs</div>
+          <div style="font-size:11px;color:#4a6880;margin-bottom:10px">Anyone can open these and add to or complete them.</div>
           <div id="jobOtherOpenJobsList"></div>
         </div>
       </div>
@@ -762,6 +763,16 @@ td{padding:8px 9px;vertical-align:middle}
         <p style="font-size:11px;color:#4a6880;margin-bottom:10px">Finds items with identical names — useful after a sync that may have created duplicates. Any stock on a duplicate gets merged into the one you keep, nothing is lost.</p>
         <button class="btn btn-warn" style="padding:7px 13px;font-size:12px" onclick="findDuplicateItems()">🔍 Scan for Duplicates</button>
         <div id="dupScanResult" style="font-size:11px;color:#6b8fad;margin-top:8px"></div>
+        <div style="border-top:1px solid #1e3248;margin-top:12px;padding-top:10px">
+          <div style="font-size:12px;font-weight:700;color:#e8edf2;margin-bottom:4px">Merge two items by barcode</div>
+          <p style="font-size:11px;color:#4a6880;margin-bottom:8px">For duplicates whose names differ, so the scan can't find them. Stock on the second item moves into the first, then the second is removed. You'll see both items to check before anything changes.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+            <div class="field" style="flex:1;min-width:140px;margin:0"><label>Keep this barcode</label><input id="mergeKeepBc" placeholder="HM…" autocomplete="off" style="padding:8px;background:#0f1e30;border:1px solid #2a4060;border-radius:6px;color:#e8edf2;font-size:12px;outline:none;width:100%;box-sizing:border-box;text-transform:uppercase"></div>
+            <div class="field" style="flex:1;min-width:140px;margin:0"><label>Merge in and remove</label><input id="mergeRemoveBc" placeholder="HM…" autocomplete="off" style="padding:8px;background:#0f1e30;border:1px solid #2a4060;border-radius:6px;color:#e8edf2;font-size:12px;outline:none;width:100%;box-sizing:border-box;text-transform:uppercase"></div>
+            <button class="btn btn-warn" style="padding:8px 13px;font-size:12px" onclick="mergeTwoByBarcode()">🔍 Review merge</button>
+          </div>
+          <div id="mergeByBcErr" style="display:none;color:#ff6b6b;font-size:11px;margin-top:6px;white-space:pre-line"></div>
+        </div>
       </div>
       <div class="admin-section">
         <h3>📋 Job Reports</h3>
@@ -5460,6 +5471,7 @@ function renderDupCleanupGroups() {
         <label style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;cursor:pointer;border-top:${ii>0?'1px solid #1a2840':'none'}">
           <input type="radio" name="dupgroup-${gi}" value="${ii}" ${g.keepIndex===ii?'checked':''} onchange="dupGroups[${gi}].keepIndex=${ii}" style="margin-top:3px">
           <div style="flex:1">
+            ${g.namesDiffer ? `<div style="font-size:11px;color:#c8d8e8;margin-bottom:2px">${String(it.name||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>` : ''}
             <div style="font-size:11px;color:#e8edf2">Stock: <strong>${totalQty(it)}</strong>${it.barcode ? ' · Barcode: '+it.barcode : ' · No barcode'}</div>
             <div style="font-size:10px;color:#4a6880">${it.category||'Uncategorised'}${it.notes ? ' · '+it.notes : ''}</div>
           </div>
@@ -5468,10 +5480,72 @@ function renderDupCleanupGroups() {
     </div>`).join('');
 }
 
+// Returns a line per open job / pending delivery that still mentions one of the items.
+async function findOpenReferences(itemsToCheck) {
+  const ids = itemsToCheck.map(i => i.id).filter(Boolean);
+  if (!ids.length) return [];
+  const mentions = obj => { const t = JSON.stringify(obj || {}); return ids.filter(id => t.includes('"' + id + '"')); };
+  const name = id => (itemsToCheck.find(i => i.id === id) || {}).name || id;
+  const out = [];
+  const jobs = await db.collection('jobs').where('status', 'in', OPEN_JOB_STATUSES).get();
+  jobs.docs.forEach(d => { const j = d.data(); if (j.isTestData) return;
+    mentions({ items: j.items, deliveryItems: j.deliveryItems }).forEach(id => out.push(`• "${name(id)}" is on the open job at ${j.address || '(no address)'}${j.engineerName ? ' (' + j.engineerName + ')' : ''}`)); });
+  const dels = await db.collection('deliveries').where('status', '==', 'pending').get();
+  dels.docs.forEach(d => { const v = d.data(); if (v.isTestData) return;
+    mentions(v.items).forEach(id => out.push(`• "${name(id)}" is on a pending delivery${v.supplier ? ' from ' + v.supplier : ''}${v.jobAddress ? ' for ' + v.jobAddress : ''}`)); });
+  return out;
+}
+
+// Merge two items picked by barcode (for duplicates with different names).
+// Opens the same review window as the duplicate scan; nothing changes until
+// "Clean Up Selected" is pressed there.
+async function mergeTwoByBarcode() {
+  const errEl = document.getElementById('mergeByBcErr');
+  const showErr = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+  errEl.style.display = 'none';
+  if (currentUser?.isTester) return showErr('Not available in practice mode — merging would change real stock.');
+  const norm = v => String(v || '').trim().toUpperCase();
+  const keepBc = norm(document.getElementById('mergeKeepBc').value);
+  const remBc = norm(document.getElementById('mergeRemoveBc').value);
+  if (!keepBc || !remBc) return showErr('Enter both barcodes.');
+  if (keepBc === remBc) return showErr('The two barcodes are the same.');
+  const find = bc => items.filter(i => norm(i.barcode) === bc && !i.isTestData);
+  const k = find(keepBc), r = find(remBc);
+  if (k.length !== 1) return showErr(k.length ? `More than one item has barcode ${keepBc}.` : `No item has barcode ${keepBc}.`);
+  if (r.length !== 1) return showErr(r.length ? `More than one item has barcode ${remBc}.` : `No item has barcode ${remBc}.`);
+  try {
+    // Use the latest stock figures, not what was loaded when the page opened.
+    const [kd, rd] = await Promise.all([db.collection('items').doc(k[0].id).get(), db.collection('items').doc(r[0].id).get()]);
+    if (!kd.exists || !rd.exists) return showErr('One of these items has just been removed. Reload the page and try again.');
+    const keep = { id: kd.id, ...kd.data() }, rem = { id: rd.id, ...rd.data() };
+    dupGroups = [{ key: keepBc + '+' + remBc, items: [keep, rem], keepIndex: 0,
+      namesDiffer: norm(keep.name) !== norm(rem.name) }];
+    renderDupCleanupGroups();
+    document.getElementById('dupCleanupProgress').style.display = 'none';
+    document.getElementById('dupCleanupModal').classList.add('open');
+  } catch (e) { showErr('Could not load the items: ' + e.message); }
+}
+
 async function applyDuplicateCleanup() {
   if (!dupGroups.length) return;
+  if (currentUser?.isTester) { toast('Merging items is not available in practice mode — it would change real stock', 'error'); return; }
   const btn = document.getElementById('dupCleanupBtn');
   const progressEl = document.getElementById('dupCleanupProgress');
+  // An item that is about to be removed must not be on an open job or a
+  // pending delivery, or completing that job / confirming that delivery would
+  // point at an item that no longer exists.
+  try {
+    const removing = [];
+    dupGroups.forEach(g => g.items.forEach((it, i) => { if (i !== g.keepIndex) removing.push(it); }));
+    const blockers = await findOpenReferences(removing);
+    if (blockers.length) {
+      toast('Not merged — see the list in the window', 'error');
+      progressEl.style.display = 'block';
+      progressEl.textContent = 'Nothing has been changed. These items are still in use:\n' + blockers.join('\n') + '\nFinish or edit those first, or keep the other item instead.';
+      progressEl.style.whiteSpace = 'pre-line';
+      return;
+    }
+  } catch (e) { toast('Could not check open jobs and deliveries: ' + e.message, 'error'); return; }
   btn.disabled = true; btn.textContent = '⏳ Cleaning up...';
   progressEl.style.display = 'block';
   setSync('busy');
@@ -5490,7 +5564,7 @@ async function applyDuplicateCleanup() {
           mergedLocations[loc] = (mergedLocations[loc] || 0) + Number(qty || 0);
         });
       }
-      await db.collection('items').doc(keeper.id).update({ locations: mergedLocations, qty: firebase.firestore.FieldValue.delete() });
+      await db.collection('items').doc(keeper.id).update(locationsUpdatePayload(mergedLocations));
       recordStockMovement(keeper, keeper.locations || {}, mergedLocations, { type: 'Merged duplicate', note: 'Duplicate clean-up' });
       for (let i = 0; i < g.items.length; i++) {
         if (i === g.keepIndex) continue;
@@ -5503,6 +5577,7 @@ async function applyDuplicateCleanup() {
     closeModal('dupCleanupModal');
     toast('Duplicates cleaned up', 'success');
     document.getElementById('dupScanResult').textContent = '';
+    ['mergeKeepBc', 'mergeRemoveBc'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     await reloadData();
   } catch (e) { setSync('err'); toast('Cleanup failed partway: ' + e.message, 'error'); }
   btn.disabled = false; btn.textContent = '✓ Clean Up Selected';
@@ -6755,6 +6830,12 @@ let jobListView = false;    // true when the engineer has stepped back to the jo
 const OPEN_JOB_STATUSES = ['draft', 'open'];
 
 function myJobUid(u) { u = u || currentUser; return u ? (u.uid || u.name) : ''; }
+// Where a line on a job takes stock from by default: the person's own van if
+// there is one, otherwise the Yard (admins have no van).
+function defaultJobLocation(name) {
+  const van = (name || '') + "'s Van";
+  return LOCATIONS.includes(van) ? van : 'Yard';
+}
 function jobUidForName(name) { const u = users.find(x => x.name === name); return u ? (u.uid || u.name) : name; }
 function tsMillis(t) { return t?.toMillis?.() ?? (t instanceof Date ? t.getTime() : 0); }
 function lastJobKey() { return 'hm_current_job_' + myJobUid(); }
@@ -6815,7 +6896,9 @@ async function refreshMyOpenJobs() {
     const all = await fetchOpenJobs();
     const me = myJobUid();
     myOpenJobs = all.filter(j => j.engineerUid === me || (!j.engineerUid && j.engineerName === currentUser.name));
-    otherOpenJobs = currentUser.role === 'admin' ? all.filter(j => !myOpenJobs.includes(j)) : [];
+    // Anyone can see and open other open jobs, but practice mode only ever
+    // sees practice jobs, so it can never complete a real one.
+    otherOpenJobs = all.filter(j => !myOpenJobs.includes(j) && (!currentUser?.isTester || j.isTestData));
   } catch(e) {
     console.warn('Open jobs load failed', e);
     const el = document.getElementById('jobOpenJobsList');
@@ -6838,12 +6921,56 @@ function openJobCard(j, mine) {
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escJobHtml(j.address)}</div>
       <div style="font-size:11px;color:#6b8fad;margin-top:2px">${mine ? '' : escJobHtml(j.engineerName || '?') + ' · '}${bits.join(' · ')}${startedStr ? ' · ' + startedStr : ''}</div>
+      ${jobEngineerPicker(j)}
     </div>
+    ${!mine ? `<button class="btn btn-outline" style="padding:6px 12px;font-size:12px" data-jobid="${j.id}" onclick="openJob(this.dataset.jobid)">${isCurrent ? 'Back to job' : 'Open'}</button>` : ''}
     ${mine ? `<div style="display:flex;gap:6px">
       <button class="btn btn-primary" style="padding:6px 12px;font-size:12px" data-jobid="${j.id}" onclick="openJob(this.dataset.jobid)">${isCurrent ? 'Back to job' : 'Open'}</button>
       ${c.empty ? `<button class="btn btn-warn" style="padding:6px 9px;font-size:11px" data-jobid="${j.id}" onclick="removeEmptyJob(this.dataset.jobid)" title="Remove — nothing has been added to this job">🗑</button>` : ''}
     </div>` : ''}
   </div>`;
+}
+
+// Admins can hand an open job to another engineer (e.g. a job opened by
+// confirming a delivery lands with whoever confirmed it). Only the owner
+// fields change; items, delivery items and stock are untouched.
+function jobEngineerPicker(j) {
+  if (currentUser?.role !== 'admin' || currentUser?.isTester) return '';
+  const names = users.filter(u => u.role !== 'tester' && !u.isTester).map(u => u.name).filter(Boolean);
+  if (j.engineerName && !names.includes(j.engineerName)) names.unshift(j.engineerName);
+  const opts = names.map(n => `<option value="${escJobHtml(n)}"${n === j.engineerName ? ' selected' : ''}>${escJobHtml(n)}</option>`).join('');
+  return `<div style="margin-top:5px;font-size:11px;color:#6b8fad">👤 Engineer:
+    <select data-jobid="${j.id}" data-was="${escJobHtml(j.engineerName || '')}" onchange="changeJobEngineer(this)"
+      style="font-size:11px;padding:2px 5px;background:#0f1e30;border:1px solid #2a4060;border-radius:4px;color:#8ab4d8">${opts}</select></div>`;
+}
+
+async function changeJobEngineer(sel) {
+  const jobId = sel.dataset.jobid, was = sel.dataset.was, to = sel.value;
+  if (!jobId || !to || to === was) return;
+  if (currentUser?.role !== 'admin' || currentUser?.isTester) { sel.value = was; return; }
+  const job = [...myOpenJobs, ...otherOpenJobs].find(j => j.id === jobId);
+  const addr = job?.address || 'this job';
+  if (!confirm(`Move the job at "${addr}" from ${was || 'nobody'} to ${to}?\n\nNothing on the job changes — ${to} will see it under Your Open Jobs and can complete it.`)) { sel.value = was; return; }
+  try {
+    setSync('busy');
+    const ref = db.collection('jobs').doc(jobId);
+    const d = await ref.get();
+    if (!d.exists || !OPEN_JOB_STATUSES.includes(d.data().status)) {
+      setSync('ok'); toast('That job has just been completed or removed', 'error'); refreshMyOpenJobs(); return;
+    }
+    await ref.update({ engineerUid: jobUidForName(to), engineerName: to,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    // If I had it open and it's no longer mine, close it on my screen.
+    if (jobActive && jobDraftId === jobId && jobUidForName(to) !== myJobUid()) {
+      try { if (localStorage.getItem(lastJobKey()) === jobId) localStorage.removeItem(lastJobKey()); } catch(e) {}
+      jobActive = false; jobDraftId = null; jobItems = []; jobDeliveryItems = []; jobAddress = '';
+      showJobView();
+    }
+    await logAction('job', `Job moved: ${addr}`, `${currentUser.name} moved the open job at ${addr} from ${was || 'nobody'} to ${to}`);
+    setSync('ok');
+    toast(`Job moved to ${to}`, 'success');
+  } catch(e) { setSync('err'); sel.value = was; toast('Could not move job: ' + e.message, 'error'); return; }
+  refreshMyOpenJobs();
 }
 
 function renderOpenJobsList() {
@@ -6881,6 +7008,7 @@ async function openJob(id) {
     if (!doc.exists) { toast('That job no longer exists', 'error'); refreshMyOpenJobs(); return; }
     const data = doc.data();
     if (!OPEN_JOB_STATUSES.includes(data.status)) { toast('That job has already been completed', 'info'); refreshMyOpenJobs(); return; }
+    if (currentUser?.isTester && !data.isTestData) { toast('Practice mode can only open practice jobs', 'error'); return; }
     setCurrentJob(id, data);
   } catch(e) { toast('Could not open job: ' + e.message, 'error'); }
 }
@@ -7093,7 +7221,7 @@ function selectJobNameSearchItem(itemId) {
   document.getElementById('jobNameSearch').value = '';
   document.getElementById('jobNameSearchResults').style.display = 'none';
   const existing = jobItems.find(j => j.id === item.id);
-  if (existing) { existing.qty++; } else { jobItems.push({ id: item.id, name: item.name, barcode: item.barcode||'', qty: 1, location: currentUser.name + "'s Van" }); }
+  if (existing) { existing.qty++; } else { jobItems.push({ id: item.id, name: item.name, barcode: item.barcode||'', qty: 1, location: defaultJobLocation(currentUser.name) }); }
   const flash = document.getElementById('jobScanFlash');
   flash.style.display = 'block';
   flash.style.background = '#0f2e1a';
@@ -7128,7 +7256,7 @@ function handleJobBarcode(code) {
   if (existing) {
     existing.qty++;
   } else {
-    jobItems.push({ id: item.id, name: item.name, barcode: code, qty: 1, location: currentUser.name + "'s Van" });
+    jobItems.push({ id: item.id, name: item.name, barcode: code, qty: 1, location: defaultJobLocation(currentUser.name) });
   }
   flash.style.display = 'block';
   flash.style.background = '#0f2e1a';
@@ -7173,7 +7301,7 @@ function renderJobItemList() {
         <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ji.name}${ji.fromDelivery?' <span style="font-size:9px;color:#4cdf8a;font-weight:700">📦 FROM DELIVERY</span>':''}</div>
         <div style="font-size:11px;color:#4a6880">${ji.barcode}</div>
         ${ji.fromDelivery ? '' : `<select onchange="jobSetItemLocation(${idx}, this.value)" style="margin-top:4px;font-size:10px;padding:2px 5px;background:#0f1e30;border:1px solid #2a4060;border-radius:4px;color:#8ab4d8">
-          ${LOCATIONS.map(l=>`<option value="${l}"${(ji.location||(currentUser.name+"'s Van"))===l?' selected':''}>Using from: ${l}</option>`).join('')}
+          ${LOCATIONS.map(l=>`<option value="${l}"${(ji.location||defaultJobLocation(currentUser.name))===l?' selected':''}>Using from: ${l}</option>`).join('')}
         </select>`}
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-left:8px">
@@ -7234,7 +7362,7 @@ async function completeJob() {
   if (!confirm(msg)) { subscribeCurrentJob(jobDraftId); return; }
 
   stopJobScanner();
-  const vanLocation = currentUser.name + "'s Van"; // fallback for any item added before this feature existed
+  const vanLocation = defaultJobLocation(currentUser.name); // fallback for any item added before this feature existed
 
   try {
     setSync('busy');

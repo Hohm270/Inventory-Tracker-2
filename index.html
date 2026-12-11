@@ -7338,65 +7338,100 @@ function clearJobList() {
 }
 
 // ── Complete Job ──
+let jobCompleting = false; // stops a second tap starting another completion while one is running
 async function completeJob() {
+  if (jobCompleting) { toast('Already completing this job — please wait', 'info'); return; }
   if (!jobDraftId) { toast('No job open', 'error'); return; }
+  jobCompleting = true;
+  const completeBtn = document.getElementById('jobCompleteBtn');
+  if (completeBtn) completeBtn.disabled = true;
+  try { await completeJobOnce(); }
+  finally { jobCompleting = false; if (completeBtn) completeBtn.disabled = false; }
+}
+
+async function completeJobOnce() {
+  // Fixed copies: nothing below may change if the screen is reset part-way through.
+  const completedJobId = jobDraftId, completedAddress = jobAddress;
   // Stop listening first: the status change below would otherwise be seen
   // as "completed on another device" and clear the screen mid-way.
   unsubscribeCurrentJob();
   try {
-    const fresh = await db.collection('jobs').doc(jobDraftId).get();
+    const fresh = await db.collection('jobs').doc(completedJobId).get();
     if (fresh.exists && !OPEN_JOB_STATUSES.includes(fresh.data().status)) {
       toast('This job has already been completed', 'info'); closeCurrentJobLocal(); return;
     }
     if (fresh.exists) jobDeliveryItems = fresh.data().deliveryItems || jobDeliveryItems;
   } catch(e) { console.warn('Could not refresh delivery lines before completing', e); }
+  const usedLines = jobItems.slice();
   const deliveryLines = (jobDeliveryItems || []).map(d => ({ id: d.id, name: d.name, barcode: d.barcode || '', qty: Number(d.qty) || 0, fromDelivery: true, deliveryId: d.deliveryId || null, supplier: d.supplier || '' }));
-  const allLines = [...deliveryLines, ...jobItems];
-  if (!allLines.length) { subscribeCurrentJob(jobDraftId); toast('No items on this job yet', 'error'); return; }
-  const deductUnits = jobItems.filter(i => !i.fromDelivery).reduce((s,i)=>s+i.qty,0);
+  const allLines = [...deliveryLines, ...usedLines];
+  if (!allLines.length) { subscribeCurrentJob(completedJobId); toast('No items on this job yet', 'error'); return; }
+  const deductUnits = usedLines.filter(i => !i.fromDelivery).reduce((s,i)=>s+i.qty,0);
   const deliveredUnits = allLines.filter(i => i.fromDelivery).reduce((s,i)=>s+i.qty,0);
-  const msg = `Complete the job at "${jobAddress}"?\n\n` +
+  const msg = `Complete the job at "${completedAddress}"?\n\n` +
     (deductUnits ? `${deductUnits} unit(s) will be taken off the stock locations shown against each item.\n` : '') +
     (deliveredUnits ? `${deliveredUnits} unit(s) from deliveries are already on the job (no stock change).\n` : '') +
     `\nThe job will then be closed.`;
-  if (!confirm(msg)) { subscribeCurrentJob(jobDraftId); return; }
+  if (!confirm(msg)) { subscribeCurrentJob(completedJobId); return; }
 
   stopJobScanner();
   const vanLocation = defaultJobLocation(currentUser.name); // fallback for any item added before this feature existed
+  const deductLines = usedLines.filter(ji => !ji.fromDelivery && items.some(i => i.id === ji.id));
+  const itemIds = [...new Set(deductLines.map(ji => ji.id))];
 
   try {
     setSync('busy');
-    const wentNegative = [];
-    for (const ji of jobItems) {
-      if (ji.fromDelivery) continue; // went straight from supplier to job — never in stock, nothing to deduct
-      const item = items.find(i => i.id === ji.id);
-      if (!item) continue;
-      const useLoc = ji.location || vanLocation;
-      const locs = getLocations(item);
-      const curQty = locs[useLoc] || 0;
-      const newLocs = {...locs};
-      newLocs[useLoc] = curQty - ji.qty;
-      if (newLocs[useLoc] < 0) wentNegative.push(`${ji.name} (${useLoc}: ${newLocs[useLoc]})`);
-      if (newLocs[useLoc] === 0) delete newLocs[useLoc];
-      await db.collection('items').doc(ji.id).update(locationsUpdatePayload(newLocs));
-      recordStockMovement(item, locs, newLocs, { type: 'Used on job', ref: jobAddress });
-      await recordMyAction({ type: 'job', itemId: ji.id, itemName: item.name, location: useLoc, qty: ji.qty, job: jobAddress });
-    }
+    let wentNegative = [];
+    // One transaction: re-reads the job and every item from the server, then takes the stock off
+    // and closes the job together. If the job was already closed (another tap or another phone),
+    // or anything fails, nothing is taken off — so a job can never be deducted twice.
+    await db.runTransaction(async tx => {
+      wentNegative = [];
+      const jobRef = db.collection('jobs').doc(completedJobId);
+      const jobSnap = await tx.get(jobRef);
+      if (jobSnap.exists && !OPEN_JOB_STATUSES.includes(jobSnap.data().status)) {
+        const err = new Error('This job has already been completed'); err.alreadyDone = true; throw err;
+      }
+      const working = {};
+      for (const id of itemIds) {
+        const snap = await tx.get(db.collection('items').doc(id));
+        const cached = items.find(i => i.id === id) || {};
+        const item = snap.exists ? { ...cached, ...snap.data(), id } : null;
+        if (item) working[id] = { item, before: { ...getLocations(item) }, after: { ...getLocations(item) } };
+      }
+      for (const ji of deductLines) {
+        const w = working[ji.id]; if (!w) continue;
+        const useLoc = ji.location || vanLocation;
+        w.after[useLoc] = (w.after[useLoc] || 0) - ji.qty;
+      }
+      for (const id of Object.keys(working)) {
+        const w = working[id];
+        Object.keys(w.after).forEach(loc => {
+          if (w.after[loc] < 0 && w.after[loc] !== (w.before[loc] || 0)) wentNegative.push(`${w.item.name} (${loc}: ${w.after[loc]})`);
+          if (w.after[loc] === 0) delete w.after[loc];
+        });
+        tx.update(db.collection('items').doc(id), locationsUpdatePayload(w.after));
+        addMovementsToBatch(tx, w.item, w.before, w.after, { type: 'Used on job', ref: completedAddress });
+      }
+      for (const ji of deductLines) {
+        const w = working[ji.id]; if (!w) continue;
+        tx.set(db.collection('myActions').doc(), { type: 'job', itemId: ji.id, itemName: w.item.name, location: ji.location || vanLocation, qty: ji.qty, job: completedAddress,
+          performedBy: currentUser.name, ts: firebase.firestore.FieldValue.serverTimestamp(), corrected: false, isTestData: !!currentUser?.isTester });
+      }
+      // Save completed job — items holds every line (delivery + used) so job
+      // reports and material costs include deliveries.
+      tx.update(jobRef, {
+        address: completedAddress,
+        items: allLines,
+        vanLocation,
+        status: 'completed',
+        isTestData: !!currentUser?.isTester,
+        completedBy: currentUser.name,
+        completedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    });
 
-    // Save completed job — items holds every line (delivery + used) so job
-    // reports and material costs include deliveries.
-    const jobPayload = {
-      address: jobAddress,
-      items: allLines,
-      vanLocation,
-      status: 'completed',
-      isTestData: !!currentUser?.isTester,
-      completedBy: currentUser.name,
-      completedAt: firebase.firestore.FieldValue.serverTimestamp(),
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    };
-    const completedJobId = jobDraftId, completedAddress = jobAddress;
-    await db.collection('jobs').doc(completedJobId).update(jobPayload);
     try { if (localStorage.getItem(lastJobKey()) === completedJobId) localStorage.removeItem(lastJobKey()); } catch(e) {}
     // Closed: take it off the screen now so it can't be completed twice,
     // even if the leftover box below is dismissed.
@@ -7422,9 +7457,10 @@ async function completeJob() {
     openJobLeftoverModal(allLines, completedAddress, completedJobId);
 
   } catch(e) {
+    if (e && e.alreadyDone) { setSync('ok'); toast('This job has already been completed — no stock taken off again', 'info'); closeCurrentJobLocal(); return; }
     setSync('err');
-    if (jobDraftId) subscribeCurrentJob(jobDraftId);
-    toast('Error completing job: ' + e.message, 'error');
+    if (jobDraftId === completedJobId) subscribeCurrentJob(completedJobId);
+    toast('Error completing job — no stock was taken off. Check your signal and try again. (' + e.message + ')', 'error');
   }
 }
 

@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0f1923">
-<title>Rachel's Materials</title>
+<title>Hohm Stock</title>
 
 <!-- Firebase SDKs -->
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -301,7 +301,7 @@ td{padding:8px 9px;vertical-align:middle}
     </div>
     <div class="cfg-fields">
       <div class="cfg-field"><label>API Key</label><input type="text" id="cfg-apiKey" placeholder="AIzaSy..."></div>
-      <div class="cfg-field"><label>Project ID</label><input type="text" id="cfg-projectId" placeholder="rachels-materials-12345"></div>
+      <div class="cfg-field"><label>Project ID</label><input type="text" id="cfg-projectId" placeholder="your-project-12345"></div>
       <div class="cfg-field"><label>App ID</label><input type="text" id="cfg-appId" placeholder="1:123456789:web:abc123..."></div>
     </div>
     <p class="setup-err" id="setupErr">Please fill in all three fields.</p>
@@ -314,7 +314,7 @@ td{padding:8px 9px;vertical-align:middle}
   <div class="login-card">
     <div class="login-logo">
       <div style="font-size:34px;margin-bottom:8px">🔧</div>
-      <h1>Rachel's Materials</h1>
+      <h1>Hohm Stock</h1>
       <p>Select your name then enter your PIN</p>
     </div>
     <div class="user-grid" id="userGrid"></div>
@@ -343,14 +343,14 @@ td{padding:8px 9px;vertical-align:middle}
     🧪 TEST MODE — stock changes here are practice only and don't affect real stock
   </div>
   <div class="topbar">
-    <div class="topbar-brand">🔧 <span>Rachel's</span></div>
+    <div class="topbar-brand">🔧 <span>Hohm</span></div>
     <div class="tab-bar" id="tabBar">
       <button class="tab-btn active" data-page="inventory" onclick="showPage('inventory')">Inventory</button>
       <button class="tab-btn" data-page="scan" onclick="showPage('scan')">📷 Scan</button>
       <button class="tab-btn" data-page="job" onclick="showPage('job')">🔧 Job</button>
       <button class="tab-btn" data-page="deliveries" onclick="showPage('deliveries')">🚚 Deliveries</button>
       <button class="tab-btn" data-page="stocktake" onclick="showPage('stocktake')">Stock Take</button>
-      <button class="tab-btn" data-page="invoice" onclick="showPage('invoice')">Invoice</button>
+      <button class="tab-btn admin-only" data-page="invoice" style="display:none" onclick="showPage('invoice')">Invoice</button>
       <button class="tab-btn" data-page="log" onclick="showPage('log')">Log</button>
       <button class="tab-btn" data-page="help" onclick="showPage('help')" style="color:#f0a020">❓ Help</button>
       <button class="tab-btn" onclick="openUnregisteredList()" style="position:relative">🚩 Unregistered<span id="unregBadge" style="display:none;background:#3a1a10;color:#f0805a;border-radius:10px;padding:1px 6px;font-size:10px;margin-left:4px"></span></button>
@@ -383,6 +383,10 @@ td{padding:8px 9px;vertical-align:middle}
     <div class="reorder-alert" id="stockTakeAlert" style="background:#0a2540;border-color:#3a7bd5">
       <span style="font-weight:700;color:#5b9fd5;font-size:13px">📋 Stock take due — <span id="stockTakeMonthLabel"></span></span>
       <button class="btn btn-primary" style="padding:5px 11px;font-size:11px" onclick="chooseStockTakeLocation()">Start Stock Take</button>
+    </div>
+    <div class="reorder-alert" id="stockFlagsAlert">
+      <span style="font-weight:700;color:#f59e0b;font-size:13px">⚠ <span id="stockFlagsCount">0</span> to sort out: parts picked up but not uploaded, or wrong counts</span>
+      <button class="btn btn-warn" style="padding:5px 11px;font-size:11px" onclick="showPage('deliveries')">View</button>
     </div>
     <div class="reorder-alert" id="reorderAlert">
       <span style="font-weight:700;color:#f59e0b;font-size:13px"><span id="reorderCount">0</span> items need reordering</span>
@@ -417,7 +421,7 @@ td{padding:8px 9px;vertical-align:middle}
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <div>
           <h2 style="font-size:15px;font-weight:700;color:#e8edf2">📷 Barcode Scanner</h2>
-          <p style="font-size:12px;color:#6b8fad;margin-top:3px">Point camera at an item label to look up, use, or add stock</p>
+          <p style="font-size:12px;color:#6b8fad;margin-top:3px">Point camera at an item label to look up or use stock</p>
         </div>
         <button class="btn btn-outline admin-only" style="display:none;padding:6px 11px;font-size:12px" onclick="openPrintLabels()">🖨️ Print Labels</button>
       </div>
@@ -425,7 +429,7 @@ td{padding:8px 9px;vertical-align:middle}
       <!-- Scan mode selector -->
       <div style="display:flex;gap:6px;margin-bottom:14px;background:#1a2840;border-radius:8px;padding:4px">
         <button class="scan-mode-btn active" id="smode-use" onclick="setScanMode('use')">📦 Use Stock</button>
-        <button class="scan-mode-btn" id="smode-add" onclick="setScanMode('add')">➕ Add Stock</button>
+        <button class="scan-mode-btn admin-only" style="display:none" id="smode-add" onclick="setScanMode('add')">➕ Add Stock</button>
         <button class="scan-mode-btn" id="smode-view" onclick="setScanMode('view')">🔍 View Item</button>
       </div>
 
@@ -653,10 +657,12 @@ td{padding:8px 9px;vertical-align:middle}
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <h2 style="font-size:15px;font-weight:700;color:#e8edf2">🚚 Deliveries &amp; Collections</h2>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="importOrderFormBtn" class="btn btn-outline" style="padding:6px 12px;font-size:12px" onclick="openImportOrderForm()" title="For Rachel's own Materials Order Form spreadsheet only — NOT for supplier invoices">📥 Import Materials Order Form (spreadsheet only)</button>
+          <button id="importOrderFormBtn" class="btn btn-outline admin-only" style="display:none;padding:6px 12px;font-size:12px" onclick="openImportOrderForm()" title="For our own Materials Order Form spreadsheet only — NOT for supplier invoices">📥 Import Materials Order Form (spreadsheet only)</button>
           <button id="newOrderBtn" class="btn btn-primary" style="padding:6px 12px;font-size:12px" onclick="openNewDelivery();autoSyncOneDrive('before order form')">+ New Order</button>
         </div>
       </div>
+
+      <div id="stockFlagsBox"></div>
 
       <!-- Pending -->
       <div style="font-size:11px;font-weight:700;color:#6b8fad;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">Awaiting Collection</div>
@@ -706,7 +712,7 @@ td{padding:8px 9px;vertical-align:middle}
       </div>
       <div class="admin-section">
         <h3>🔄 OneDrive Live Sync</h3>
-        <p style="font-size:11px;color:#4a6880;margin-bottom:10px">Keeps items, product codes &amp; prices in step with Rachel's master spreadsheet automatically. Stock levels are never touched by this — they only ever live in the app.</p>
+        <p style="font-size:11px;color:#4a6880;margin-bottom:10px">Keeps items, product codes &amp; prices in step with the master spreadsheet automatically. Stock levels are never touched by this — they only ever live in the app.</p>
         <div style="background:#0f1e30;border:1px solid #1e3248;border-radius:7px;padding:11px 13px;margin-bottom:12px">
           <div style="font-weight:700;color:#8ab4d8;font-size:12px;margin-bottom:4px">🪞 How the sync works (one-way mirror)</div>
           <div style="font-size:11px;color:#6b8fad"><strong style="color:#8ab4d8">Excel is the master for what an item is</strong> — category, brand, type, sizes, codes and prices flow Excel → app. <strong style="color:#8ab4d8">The app is the master for what happens to it</strong> — stock, jobs and transfers never leave the app. The only things ever written to Excel are an App Barcode into an empty barcode cell, or a brand-new row at the bottom for an item that was created in the app. Existing Excel cells are never overwritten.</div>
@@ -803,7 +809,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Job Report Modal -->
-<div class="overlay" id="jobReportModal" onclick="if(event.target===this)closeModal('jobReportModal')">
+<div class="overlay" id="jobReportModal">
   <div class="modal" style="max-width:560px;max-height:90vh;overflow-y:auto">
     <h2 id="jobReportModalTitle" style="font-size:14px;margin-bottom:4px">Job Report</h2>
     <div id="jobReportModalMeta" style="font-size:11px;color:#6b8fad;margin-bottom:14px"></div>
@@ -822,7 +828,7 @@ td{padding:8px 9px;vertical-align:middle}
 <!-- Stock Take Location Picker -->
 <!-- Log Unregistered Item -->
 <!-- Correct a Recent Entry -->
-<div class="overlay" id="correctActionModal" onclick="if(event.target===this)closeModal('correctActionModal')">
+<div class="overlay" id="correctActionModal">
   <div class="modal sm">
     <h2 style="font-size:14px;margin-bottom:4px">✏️ Correct This Entry</h2>
     <div id="correctActionSummary" style="background:#1a2840;border-radius:7px;padding:11px 13px;margin-bottom:13px;font-size:12px;color:#c8d8e8"></div>
@@ -840,7 +846,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="unregItemModal" onclick="if(event.target===this)closeModal('unregItemModal')">
+<div class="overlay" id="unregItemModal">
   <div class="modal sm">
     <h2 style="font-size:14px;margin-bottom:4px">🚩 Log Unregistered Item</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:10px">For something not in the system yet. It's usable straight away — an admin will fill in the full details (category, barcode, pricing) within 24hrs.</p>
@@ -868,7 +874,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Unregistered Items list (everyone can see) -->
-<div class="overlay" id="unregListModal" onclick="if(event.target===this)closeModal('unregListModal')">
+<div class="overlay" id="unregListModal">
   <div class="modal" style="max-width:600px;max-height:85vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">🚩 Unregistered Items</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Logged by the team, usable already — waiting on an admin to fill in full details.</p>
@@ -879,7 +885,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="stLocationChooseModal" onclick="if(event.target===this)closeModal('stLocationChooseModal')">
+<div class="overlay" id="stLocationChooseModal">
   <div class="modal sm">
     <h2 style="font-size:14px;margin-bottom:4px">📋 Which location?</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Counting just one van or the yard is much quicker than doing everything at once — the list only shows items normally kept there.</p>
@@ -890,7 +896,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="stDiscrepancyModal" onclick="if(event.target===this)closeModal('stDiscrepancyModal')">
+<div class="overlay" id="stDiscrepancyModal">
   <div class="modal" style="max-width:680px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📊 Stock Take Discrepancy Report</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Every quantity that got corrected during this stock take — biggest differences first. Use this alongside the item's Activity Log to see who last logged usage for it.</p>
@@ -903,7 +909,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="dupCleanupModal" onclick="if(event.target===this)closeModal('dupCleanupModal')">
+<div class="overlay" id="dupCleanupModal">
   <div class="modal" style="max-width:680px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">🧹 Duplicate Items Found</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">For each group, pick which one to keep — it's pre-selected to whichever has the most stock, or the oldest entry if all are empty. Stock on the others gets merged in before they're removed.</p>
@@ -917,7 +923,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="odSyncReviewModal" onclick="if(event.target===this)closeModal('odSyncReviewModal')">
+<div class="overlay" id="odSyncReviewModal">
   <div class="modal" style="max-width:680px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">🔄 OneDrive Sync Review</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Excel → app changes apply automatically below. Anything matched by name needs your confirmation first — check carefully, similar names can be different products. Nothing in an existing Excel cell is ever overwritten.</p>
@@ -954,10 +960,10 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Import Master Catalog Modal -->
-<div class="overlay" id="importCatalogModal" onclick="if(event.target===this)closeModal('importCatalogModal')">
+<div class="overlay" id="importCatalogModal">
   <div class="modal" style="max-width:640px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📋 Import Master Pricing Catalog</h2>
-    <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Upload Rachel's Heat Pump Materials Database (.xlsx). The app will update supplier codes/prices on matching items and flag anything new for you to add.</p>
+    <p style="font-size:11px;color:#6b8fad;margin-bottom:14px">Upload the Heat Pump Materials Database (.xlsx). The app will update supplier codes/prices on matching items and flag anything new for you to add.</p>
 
     <div id="catDropZone" style="border:2px dashed #2a4060;border-radius:8px;padding:22px;text-align:center;cursor:pointer;margin-bottom:12px" onclick="document.getElementById('catFileInput').click()">
       <div style="font-size:24px;margin-bottom:6px">📄</div>
@@ -991,7 +997,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Import Order Form Modal -->
-<div class="overlay" id="importOrderFormModal" onclick="if(event.target===this)closeModal('importOrderFormModal')">
+<div class="overlay" id="importOrderFormModal">
   <div class="modal" style="max-width:640px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📥 Import Materials Order Form</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:6px">Upload the job's Materials Order Form (.xlsx). The app checks each item against current stock and suggests what's already covered and what needs ordering.</p>
@@ -1024,7 +1030,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- New Delivery Modal (admin only) -->
-<div class="overlay" id="newDeliveryModal" onclick="if(event.target===this)closeModal('newDeliveryModal')">
+<div class="overlay" id="newDeliveryModal">
   <div class="modal" style="max-width:520px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:14px">🚚 New Projected Order</h2>
 
@@ -1095,7 +1101,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Confirm Collection Modal -->
-<div class="overlay" id="confirmCollectionModal" onclick="if(event.target===this)closeModal('confirmCollectionModal')">
+<div class="overlay" id="confirmCollectionModal">
   <div class="modal" style="max-width:520px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">✅ Confirm Collection</h2>
     <div id="confirmColMeta" style="font-size:11px;color:#6b8fad;margin-bottom:14px"></div>
@@ -1108,8 +1114,8 @@ td{padding:8px 9px;vertical-align:middle}
         <div style="font-size:11px;color:#4a6880;margin-top:8px">Change any quantities if what you actually collected differs from the order.</div>
       </div>
 
-      <!-- Step 2: Additional stock -->
-      <div style="background:#1a2840;border:1px solid #2a5080;border-radius:8px;padding:12px;margin-bottom:12px">
+      <!-- Step 2: Additional stock (office only) -->
+      <div class="admin-only" style="display:none;background:#1a2840;border:1px solid #2a5080;border-radius:8px;padding:12px;margin-bottom:12px">
         <div style="font-size:12px;font-weight:700;color:#e8edf2;margin-bottom:4px">📦 Did you pick up any additional stock?</div>
         <div style="font-size:11px;color:#4a6880;margin-bottom:10px">Any extra items not on this order — add them below.</div>
         <div id="confirmColExtraRows"></div>
@@ -1156,7 +1162,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Job Leftover Allocation Modal -->
-<div class="overlay" id="jobLeftoverModal" onclick="if(event.target===this)closeModal('jobLeftoverModal')">
+<div class="overlay" id="jobLeftoverModal">
   <div class="modal" style="max-width:520px;max-height:90vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📦 Allocate Leftover Stock</h2>
     <p style="font-size:12px;color:#6b8fad;margin-bottom:14px">Job complete! For any items you have leftover stock from, select where it should go. Leave blank to skip.</p>
@@ -1165,6 +1171,44 @@ td{padding:8px 9px;vertical-align:middle}
     <div style="display:flex;gap:8px;margin-top:14px">
       <button class="btn btn-primary" style="flex:1;padding:10px;font-size:13px" onclick="submitJobLeftover()">Save &amp; Finish</button>
       <button class="btn btn-outline" style="padding:10px;font-size:12px" onclick="closeModal('jobLeftoverModal');resetJobState()">Skip — no leftovers</button>
+    </div>
+  </div>
+</div>
+
+<!-- Not enough stock: where did the rest come from? -->
+<div class="overlay" id="whereFromModal" style="z-index:1200">
+  <div class="modal" style="max-width:520px;max-height:90vh;overflow-y:auto">
+    <h2 style="font-size:14px;margin-bottom:10px">Where did these come from?</h2>
+    <div id="whereFromList"></div>
+    <p id="whereFromErr" style="display:none;color:#ff6b6b;font-size:12px;margin-bottom:8px">Please answer for every item.</p>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="finishWhereFrom(false)">Cancel</button>
+      <button class="btn btn-primary" onclick="finishWhereFrom(true)">Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Admin: sort out a pick-up that wasn't uploaded, or a wrong count -->
+<div class="overlay" id="stockFlagModal">
+  <div class="modal sm">
+    <h2>Sort out</h2>
+    <p id="flagSummary" style="font-size:12px;color:#8ab4d8;margin-bottom:12px;line-height:1.5"></p>
+    <div class="form-row full"><div class="field"><label>What do you want to do?</label>
+      <select id="flag-action" onchange="updateFlagForm()">
+        <option value="book">Book it in now</option>
+        <option value="uploaded">I've already uploaded it into stock</option>
+        <option value="none">No stock change (on the job already, or I've recounted)</option>
+      </select></div></div>
+    <div class="form-row" id="flagBookFields">
+      <div class="field"><label>How many were bought</label><input type="number" id="flag-bought" min="1" inputmode="numeric" oninput="updateFlagForm()"></div>
+      <div class="field"><label>Supplier (optional)</label><input type="text" id="flag-supplier" placeholder="e.g. Wolseley"></div>
+    </div>
+    <div class="form-row full" id="flagLocField"><div class="field"><label id="flagLocLabel">Leftovers go to</label><select id="flag-loc" onchange="updateFlagForm()"></select></div></div>
+    <p id="flagPreview" style="font-size:12px;color:#4cdf8a;margin:2px 0 8px"></p>
+    <p class="err-msg" id="flagErr"></p>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('stockFlagModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStockFlag()">Save</button>
     </div>
   </div>
 </div>
@@ -1226,11 +1270,15 @@ td{padding:8px 9px;vertical-align:middle}
           <button type="button" class="btn btn-outline" style="padding:6px 10px;font-size:11px;flex-shrink:0" onclick="generateBarcode()">Generate</button>
         </div>
       </div>
-      <div class="field"><label>Min Stock Level</label><input type="number" id="f-min" min="0" value="0" oninput="toggleOrderOnDemandHint()"></div>
     </div>
+    <div class="form-row" style="margin-bottom:4px">
+      <div class="field"><label>Min Stock Level <span style="font-size:10px;color:#4a6880">order when down to this</span></label><input type="number" id="f-min" min="0" value="0" inputmode="numeric" oninput="toggleOrderOnDemandHint();updateOrderQtyHint()"></div>
+      <div class="field"><label>Order Quantity <span style="font-size:10px;color:#4a6880">pack size, or blank to suggest</span></label><input type="number" id="f-orderqty" min="0" placeholder="Suggest for me" inputmode="numeric" oninput="updateOrderQtyHint()"></div>
+    </div>
+    <p id="orderQtyHint" style="font-size:11px;color:#8ab4d8;margin:0 0 10px"></p>
     <div class="form-row full" style="margin-bottom:2px">
       <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:#e8edf2">
-        <input type="checkbox" id="f-ondemand" onchange="toggleOrderOnDemandHint()">
+        <input type="checkbox" id="f-ondemand" onchange="toggleOrderOnDemandHint();updateOrderQtyHint()">
         Order on demand only — don't flag as low/out of stock (e.g. heat pumps, radiators bought per job)
       </label>
       <p id="ondemandHint" style="display:none;font-size:10px;color:#6b8fad;margin:4px 0 0 24px">This item can sit at 0 without showing up on the reorder list. Min Stock Level above will be ignored while this is ticked.</p>
@@ -1346,7 +1394,7 @@ td{padding:8px 9px;vertical-align:middle}
 <!-- Returns History -->
 <!-- Migration Duplicate Resolution -->
 <!-- One-off Excel → App backfill -->
-<div class="overlay" id="excelBackfillModal" onclick="if(event.target===this)closeModal('excelBackfillModal')">
+<div class="overlay" id="excelBackfillModal">
   <div class="modal" style="max-width:700px;max-height:88vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📥 Fill In Items From Excel</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:12px">Excel is treated as the master for what each item <em>is</em>. This copies those details into the app, matched by App Barcode. The shared file itself is never written to.</p>
@@ -1359,7 +1407,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="migrationReviewModal" onclick="if(event.target===this)closeModal('migrationReviewModal')">
+<div class="overlay" id="migrationReviewModal">
   <div class="modal" style="max-width:680px;max-height:88vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:4px">📋 Migration Review</h2>
     <p style="font-size:11px;color:#6b8fad;margin-bottom:12px">From the September 2026 database restructure. Barcodes are the join key throughout — matched here against what's actually in the app right now.</p>
@@ -1375,7 +1423,7 @@ td{padding:8px 9px;vertical-align:middle}
   </div>
 </div>
 
-<div class="overlay" id="returnsHistoryModal" onclick="if(event.target===this)closeModal('returnsHistoryModal')">
+<div class="overlay" id="returnsHistoryModal">
   <div class="modal" style="max-width:640px;max-height:85vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:12px">↩️ Returns History</h2>
     <div id="returnsHistoryRows"></div>
@@ -1386,7 +1434,7 @@ td{padding:8px 9px;vertical-align:middle}
 </div>
 
 <!-- Recent Transfers -->
-<div class="overlay" id="recentTransfersModal" onclick="if(event.target===this)closeModal('recentTransfersModal')">
+<div class="overlay" id="recentTransfersModal">
   <div class="modal" style="max-width:600px;max-height:85vh;overflow-y:auto">
     <h2 style="font-size:14px;margin-bottom:12px">🔄 Recent Transfers</h2>
     <div id="recentTransfersRows"></div>
@@ -1856,6 +1904,8 @@ async function loginAs(u) {
   subscribeToItems();
   toast('Welcome, ' + u.name + '!', 'success');
   checkStockTakeDue();
+  loadStockFlags();
+  if (!isAdmin) setScanMode('use'); // only the office adds goods
   // Put any open job back on screen — jobs stay live until the engineer completes them
   await restoreOpenJobOnLogin();
   // Engineers land on Job tab by default
@@ -1937,6 +1987,208 @@ function getLocations(item) {
 function locationsUpdatePayload(newLocs) {
   return currentUser?.isTester ? { testLocations: newLocs } : { locations: newLocs, qty: firebase.firestore.FieldValue.delete() };
 }
+// May stock go below zero? true = the missing amount shows as a minus until it is uploaded
+// or counted. Change to false to make stock stop at 0 instead.
+const ALLOW_MINUS = true;
+
+// Takes stock off. Whatever the chosen location hasn't got comes back as `short`,
+// unless the person has said it came from the Yard (useYard). The Yard itself only ever
+// gives what it has; any minus goes on the chosen location.
+function takeStock(locs, loc, qty, useYard) {
+  const after = {...locs}, taken = [];
+  let left = qty;
+  const places = useYard && loc !== 'Yard' && LOCATIONS.includes('Yard') ? [loc, 'Yard'] : [loc];
+  for (const place of places) {
+    const n = Math.min(left, Math.max(0, Number(after[place]) || 0));
+    if (n <= 0) continue;
+    after[place] = Number(after[place]) - n;
+    taken.push({ location: place, qty: n });
+    left -= n;
+  }
+  if (left && ALLOW_MINUS) {
+    after[loc] = (Number(after[loc]) || 0) - left;
+    const own = taken.find(t => t.location === loc);
+    if (own) own.qty += left; else taken.unshift({ location: loc, qty: left });
+  }
+  return { after, taken, short: left };
+}
+// Only the office (admins) adds goods
+function canAddGoods() {
+  if (currentUser?.role === 'admin') return true;
+  toast('Only the office can add goods. Send them the receipt.', 'info');
+  return false;
+}
+function takenText(taken) { return taken.map(t => `${t.qty} from ${t.location}`).join(', ') || 'none taken off stock'; }
+
+// ── Not enough stock: ask where the rest came from ──
+// Nobody adds goods here. The answer only decides whether the Yard goes down, or whether
+// the office is told about parts that were picked up and never uploaded.
+let whereFromLines = [], whereFromDone = null;
+function shortLine(key, item, locs, loc, qty) {
+  const { short } = takeStock(locs, loc, qty);
+  if (!short) return null;
+  return { key, name: item.name, qty, loc, have: qty - short, short, yard: loc === 'Yard' ? 0 : Math.max(0, Number(locs['Yard']) || 0) };
+}
+// Gives back { key: 'yard' | 'pickup' | 'count' }, or null if they went back
+function askWhereFrom(lines) {
+  if (whereFromDone) whereFromDone(null);
+  whereFromLines = lines;
+  document.getElementById('whereFromList').innerHTML = lines.map((l, i) => {
+    const opt = (v, title, sub) => `<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;cursor:pointer;font-size:12px;color:#e8edf2">
+      <input type="radio" name="wf-${i}" value="${v}" style="margin-top:2px;width:auto;flex-shrink:0"><span>${title}<br><span style="font-size:10px;color:#6b8fad">${sub}</span></span></label>`;
+    const place = l.loc === 'Yard' ? 'in the Yard' : `on ${escJobHtml(l.loc)}`;
+    return `<div style="background:#0f1e30;border:1px solid #2a4060;border-radius:8px;padding:10px 12px;margin-bottom:9px">
+      <div style="font-size:13px;font-weight:700;color:#e8edf2">${escJobHtml(l.name)}</div>
+      <div style="font-size:11px;color:#f0a020;margin:3px 0 4px">Used ${l.qty}, but the app shows ${l.have} ${place}. Where did the other ${l.short} come from?</div>
+      ${l.yard >= l.short ? opt('yard', 'Taken from the Yard', `The Yard has ${l.yard}. ${l.short} will be taken off.`) : ''}
+      ${opt('pickup', 'Picked up from a supplier', 'The office will be told it still needs uploading.')}
+      ${opt('count', `Already ${place}`, 'The app count is wrong. The office will be told to check it.')}
+    </div>`;
+  }).join('');
+  document.getElementById('whereFromErr').style.display = 'none';
+  document.getElementById('whereFromModal').classList.add('open');
+  return new Promise(resolve => { whereFromDone = resolve; });
+}
+function finishWhereFrom(ok) {
+  const answers = {};
+  if (ok) {
+    for (let i = 0; i < whereFromLines.length; i++) {
+      const pick = document.querySelector(`input[name="wf-${i}"]:checked`);
+      if (!pick) { document.getElementById('whereFromErr').style.display = 'block'; return; }
+      answers[whereFromLines[i].key] = pick.value;
+    }
+  }
+  closeModal('whereFromModal');
+  const done = whereFromDone; whereFromDone = null;
+  if (done) done(ok ? answers : null);
+}
+// For using one item: asks if short, then works out the new figures. null = they went back.
+async function takeStockAsking(itemId, loc, qty) {
+  const current = () => items.find(i => i.id === itemId);
+  let answer = null;
+  const line = shortLine(0, current(), getLocations(current()), loc, qty);
+  if (line) {
+    const answers = await askWhereFrom([line]);
+    if (!answers) return null;
+    answer = answers[0];
+  }
+  const before = getLocations(current());
+  const t = takeStock(before, loc, qty, answer === 'yard');
+  return { ...t, before, flags: t.short ? [{ itemId, itemName: current().name, qty: t.short, location: loc, reason: answer === 'pickup' ? 'pickup' : 'count' }] : [] };
+}
+
+// ── Things for the office to sort out ──
+let stockFlags = [];
+async function raiseStockFlags(job, flags) {
+  if (currentUser?.isTester || !flags.length) return;
+  const text = list => list.map(f => `${f.itemName} ×${f.qty} (${f.location})`).join(', ');
+  const picked = flags.filter(f => f.reason === 'pickup'), counts = flags.filter(f => f.reason !== 'pickup');
+  if (picked.length) await logAction('edit', `Picked up but not uploaded: ${job}`, `${currentUser.name} used parts picked up from a supplier that aren't in the app: ${text(picked)}`);
+  if (counts.length) await logAction('edit', `Stock count needed: ${job}`, `${currentUser.name} used more than the app shows, ${ALLOW_MINUS ? 'so these are in minus' : 'stock stopped at 0'}: ${text(counts)}`);
+  try {
+    for (const f of flags) await db.collection('stockFlags').add({ by: currentUser.name, ...f, minus: ALLOW_MINUS, job, at: Date.now(), status: 'open' });
+  } catch (e) { console.warn('Could not add to the office list (it is in the Log):', e); }
+}
+async function loadStockFlags() {
+  const show = currentUser?.role === 'admin' && !currentUser?.isTester;
+  if (show) {
+    try {
+      const snap = await db.collection('stockFlags').where('status', '==', 'open').get();
+      stockFlags = snap.docs.map(d => ({ ...d.data(), id: d.id })).sort((a, b) => (b.at || 0) - (a.at || 0));
+    } catch (e) { console.warn('Could not load the office list:', e); }
+  } else stockFlags = [];
+  document.getElementById('stockFlagsAlert').classList.toggle('show', stockFlags.length > 0);
+  document.getElementById('stockFlagsCount').textContent = stockFlags.length;
+  document.getElementById('stockFlagsBox').innerHTML = !stockFlags.length ? '' : `
+    <div style="font-size:11px;font-weight:700;color:#f0a020;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px">⚠ Needs sorting out (${stockFlags.length})</div>
+    ${stockFlags.map(f => `<div style="background:#1f1a0a;border:1px solid #5a4400;border-radius:8px;padding:11px 13px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:180px">
+        <div style="font-size:13px;font-weight:700;color:#e8edf2">${escJobHtml(f.itemName)} ×${f.qty}</div>
+        <div style="font-size:11px;color:#f0a020;margin-top:2px">${f.reason === 'pickup' ? '🏪 Picked up, not uploaded' : '🔢 Count looks wrong'} · ${escJobHtml(f.location)}</div>
+        <div style="font-size:11px;color:#6b8fad;margin-top:2px">${escJobHtml(f.by)} · ${escJobHtml(f.job)} · ${new Date(f.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>
+      </div>
+      <button class="btn btn-warn" style="padding:7px 12px;font-size:12px" data-id="${escJobHtml(f.id)}" onclick="openStockFlag(this.dataset.id)">Sort out</button>
+    </div>`).join('')}<div style="height:8px"></div>`;
+}
+let openFlagId = null;
+function openStockFlag(id) {
+  const f = stockFlags.find(x => x.id === id); if (!f) return;
+  openFlagId = id;
+  document.getElementById('flagSummary').textContent = `${f.by} used ${f.qty} × ${f.itemName} on ${f.job} that the app didn't show at ${f.location}.`;
+  document.getElementById('flag-action').value = f.reason === 'pickup' ? 'book' : 'none';
+  document.getElementById('flag-bought').value = f.qty;
+  document.getElementById('flag-supplier').value = '';
+  document.getElementById('flag-loc').innerHTML = LOCATIONS.map(l => `<option value="${escJobHtml(l)}"${l === f.location ? ' selected' : ''}>${escJobHtml(l)}</option>`).join('');
+  document.getElementById('flagErr').style.display = 'none';
+  updateFlagForm();
+  document.getElementById('stockFlagModal').classList.add('open');
+}
+function updateFlagForm() {
+  const f = stockFlags.find(x => x.id === openFlagId); if (!f) return;
+  const action = document.getElementById('flag-action').value, loc = document.getElementById('flag-loc').value;
+  const bought = parseInt(document.getElementById('flag-bought').value) || 0;
+  document.getElementById('flagBookFields').style.display = action === 'book' ? '' : 'none';
+  document.getElementById('flagLocField').style.display = action === 'none' || (action === 'uploaded' && f.minus) ? 'none' : '';
+  document.getElementById('flagLocLabel').textContent = action === 'book' ? 'Leftovers go to' : 'Uploaded to';
+  document.getElementById('flagPreview').textContent =
+    action === 'book' ? (bought < f.qty ? `At least ${f.qty} must have been bought.`
+        : f.minus && loc === f.location ? `${bought} added to ${loc}: ${f.qty} cover what was used, ${bought - f.qty} left over.`
+        : f.minus ? `${f.qty} go back on ${f.location} to clear the minus, ${bought - f.qty} added to ${loc}.`
+        : `Bought ${bought}, ${f.qty} used on the job, ${bought - f.qty} added to ${loc}.`)
+    : action === 'uploaded' && !f.minus ? `${f.qty} will be taken off ${loc}, because they've been used.`
+    : 'Stock figures stay as they are. This just clears it from the list.';
+}
+async function saveStockFlag() {
+  const f = stockFlags.find(x => x.id === openFlagId); if (!f) return;
+  if (currentUser?.role !== 'admin' || currentUser?.isTester) return;
+  const errEl = document.getElementById('flagErr');
+  const fail = m => { errEl.textContent = m; errEl.style.display = 'block'; };
+  const action = document.getElementById('flag-action').value, loc = document.getElementById('flag-loc').value;
+  const bought = parseInt(document.getElementById('flag-bought').value) || 0;
+  const supplier = document.getElementById('flag-supplier').value.trim();
+  if (action === 'book' && bought < f.qty) { fail(`${f.qty} were used, so at least ${f.qty} must have been bought.`); return; }
+  errEl.style.display = 'none';
+  setSync('busy');
+  try {
+    let changes = '';
+    // Checked and saved together, so two people can't sort out the same one twice
+    await db.runTransaction(async tx => {
+      const flagRef = db.collection('stockFlags').doc(f.id), itemRef = db.collection('items').doc(f.itemId);
+      const flagSnap = await tx.get(flagRef), itemSnap = await tx.get(itemRef);
+      if (!flagSnap.exists || flagSnap.data().status !== 'open') throw new Error('someone has already sorted this one out');
+      if (action === 'book' || (action === 'uploaded' && !f.minus)) {
+        if (!itemSnap.exists) throw new Error('that item no longer exists');
+        const item = { ...itemSnap.data(), id: f.itemId }, locs = getLocations(item);
+        let newLocs;
+        if (action === 'book') {
+          newLocs = { ...locs };
+          // With a minus, the used parts are already off: put them back where they were taken from
+          if (f.minus) newLocs[f.location] = (newLocs[f.location] || 0) + f.qty;
+          newLocs[loc] = (newLocs[loc] || 0) + bought - f.qty;
+        } else {
+          const t = takeStock(locs, loc, f.qty);
+          if (t.short) throw new Error(`${loc} only shows ${f.qty - t.short}, so ${f.qty} can't be taken off. Check it was uploaded there`);
+          newLocs = t.after;
+        }
+        changes = LOCATIONS.filter(l => (locs[l] || 0) !== (newLocs[l] || 0)).map(l => `${l}: ${locs[l] || 0} → ${newLocs[l] || 0}`).join(' · ');
+        if (changes) {
+          tx.update(itemRef, locationsUpdatePayload(newLocs));
+          addMovementsToBatch(tx, item, locs, newLocs, { type: action === 'book' ? 'Delivery' : 'Used on job', ref: f.job, note: action === 'book' ? `${supplier ? supplier + ' · ' : ''}pick-up booked in: bought ${bought}, used ${f.qty}` : 'Used before it was uploaded' });
+        }
+      }
+      tx.update(flagRef, { status: 'done', action, bought: action === 'book' ? bought : null, supplier, doneBy: currentUser.name, doneAt: Date.now() });
+    });
+    await logAction('delivery', `Sorted out: ${f.itemName} (${f.job})`,
+      action === 'book' ? `${currentUser.name} booked in a pick-up by ${f.by}: bought ${bought}${supplier ? ' from ' + supplier : ''}, ${f.qty} used on the job${changes ? ' · ' + changes : ''}`
+      : changes ? `${currentUser.name} took off ${f.qty} used before being uploaded · ${changes}`
+      : `${currentUser.name} cleared it with no stock change (${f.qty} used by ${f.by})`);
+    setSync('ok');
+    closeModal('stockFlagModal');
+    toast('Sorted', 'success');
+    loadStockFlags();
+  } catch (e) { setSync('err'); fail('Not saved: ' + e.message); }
+}
+
 function totalQty(item) {
   const locs = getLocations(item);
   return Object.values(locs).reduce((sum, v) => sum + (Number(v)||0), 0);
@@ -1947,8 +2199,8 @@ function iStatus(item) {
   if (item.orderOnDemand) return 'ondemand';
   const total = totalQty(item);
   if (total <= 0) return 'out';
-  if (total >= 1 && total <= 10) return 'low';
-  if (item.min_qty > 0 && total < item.min_qty) return 'low';
+  // A minimum set on the item decides when it is low; without one, 10 or fewer counts as low
+  if (total <= (item.min_qty > 0 ? item.min_qty : 10)) return 'low';
   return 'in';
 }
 function locationBreakdownHtml(item, compact) {
@@ -2019,6 +2271,7 @@ function showPage(name) {
   if (name !== 'job') stopJobScanner();
   if (name === 'job') renderJobPage();
   if (name === 'deliveries') renderDeliveriesPage();
+  if (name === 'inventory' && currentUser) loadStockFlags();
   if (name === 'help') renderHelpPage();
   if (name === 'invoice') { fillMinvLocationSelect(); renderManualInvoiceRows(); }
 }
@@ -2193,25 +2446,23 @@ async function confirmUseStock() {
   const job = document.getElementById('us-job').value.trim();
   const fromLoc = document.getElementById('us-location').value;
   const errEl = document.getElementById('useStockErr');
-  const locs = getLocations(item);
-  const available = locs[fromLoc]||0;
   if (qty < 1) { errEl.textContent='Enter at least 1.'; errEl.style.display='block'; return; }
   if (!job) { errEl.textContent='Please enter the job site\'s first line of address and postcode — this is required so material cost can be tracked per job.'; errEl.style.display='block'; return; }
-  if (qty > available) {
-    if (!confirm(`Only ${available} showing at ${fromLoc} — this will take it negative (${available - qty}). Continue anyway? It'll be flagged for admin to check.`)) return;
-  }
-  const newLocs = {...locs, [fromLoc]: available - qty};
+  const use = await takeStockAsking(useStockItemId, fromLoc, qty);
+  if (!use) return;
+  const { before: locs, after: newLocs, taken, short, flags } = use;
   document.getElementById('useStockBtn').disabled = true;
   setSync('busy');
   try {
     await db.collection('items').doc(useStockItemId).update(locationsUpdatePayload(newLocs));
     recordStockMovement(item, locs, newLocs, { type: 'Used', ref: job });
     await logAction('qty', `Stock used: ${item.name}${job?' ('+job+')':''}`,
-      `${currentUser.name} used ${qty} unit${qty!==1?'s':''} of ${item.name} from ${fromLoc}${job?' · Job: '+job:''} · ${fromLoc}: ${available} → ${available-qty}`);
-    await recordMyAction({ type: 'use', itemId: useStockItemId, itemName: item.name, location: fromLoc, qty, job });
+      `${currentUser.name} used ${qty} unit${qty!==1?'s':''} of ${item.name} (${takenText(taken)})${job?' · Job: '+job:''}${taken.map(t => ` · ${t.location}: ${locs[t.location]} → ${newLocs[t.location]}`).join('')}`);
+    for (const t of taken) await recordMyAction({ type: 'use', itemId: useStockItemId, itemName: item.name, location: t.location, qty: t.qty, job });
+    await raiseStockFlags(job, flags);
     setSync('ok');
     closeModal('useStockModal');
-    toast(`${qty}× ${item.name} used from ${fromLoc}${job?' for '+job:''}`, 'success');
+    toast(`${qty}× ${item.name} used: ${takenText(taken)}${short ? ` · office told about the other ${short}` : ''}`, 'success');
   } catch(e) { setSync('err'); errEl.textContent='Save failed: '+e.message; errEl.style.display='block'; }
   document.getElementById('useStockBtn').disabled = false;
 }
@@ -3000,6 +3251,7 @@ async function resetTestData() {
 let unregSource = null; // 'job' or 'scan' — where to return the new item to once logged
 
 function openUnregisteredItemModal(source, prefillName) {
+  if (!canAddGoods()) return;
   unregSource = source;
   document.getElementById('unreg-name').value = prefillName || '';
   document.getElementById('unreg-code').value = '';
@@ -3017,6 +3269,7 @@ function openUnregisteredItemModal(source, prefillName) {
 }
 
 async function confirmUnregisteredItem() {
+  if (!canAddGoods()) return;
   const name = document.getElementById('unreg-name').value.trim();
   const supplier = document.getElementById('unreg-supplier').value;
   const code = document.getElementById('unreg-code').value.trim();
@@ -3090,6 +3343,28 @@ function openUnregisteredList() {
   document.getElementById('unregListModal').classList.add('open');
 }
 
+// How many to order. With an Order Quantity set: that many, or as many lots of it as it
+// takes to get back above the minimum. Without one: back up to twice the minimum.
+// 0 = nothing to suggest (no minimum or order quantity set, or bought per job).
+function suggestedOrderQty(minQty, orderQty, total, onDemand) {
+  const min = Number(minQty) || 0, lot = Number(orderQty) || 0, have = Math.max(0, Number(total) || 0);
+  if (onDemand || (min <= 0 && lot <= 0)) return 0;
+  if (lot > 0) return lot * Math.max(1, Math.ceil((min + 1 - have) / lot));
+  return Math.max(1, min * 2 - have);
+}
+function itemOrderQty(item) { return suggestedOrderQty(item.min_qty, item.order_qty, totalQty(item), item.orderOnDemand); }
+
+function updateOrderQtyHint() {
+  const min = parseInt(document.getElementById('f-min').value) || 0;
+  const lot = parseInt(document.getElementById('f-orderqty').value) || 0;
+  const onDemand = document.getElementById('f-ondemand').checked;
+  let msg;
+  if (onDemand) msg = 'Bought per job, so nothing is suggested.';
+  else if (min <= 0 && lot <= 0) msg = 'Set a minimum to get a suggested order quantity.';
+  else msg = `🛒 When stock drops to ${min}, the reorder list will say: order ${suggestedOrderQty(min, lot, min, false)}`;
+  document.getElementById('orderQtyHint').textContent = msg;
+}
+
 function toggleOrderOnDemandHint() {
   document.getElementById('ondemandHint').style.display = document.getElementById('f-ondemand').checked ? 'block' : 'none';
 }
@@ -3125,8 +3400,9 @@ function openAdd() {
   document.getElementById('f-connc').innerHTML = '<option value="">Same as Main</option>';
   onCategoryFieldsChange(true);
   document.getElementById('f-min').value='0';
+  document.getElementById('f-orderqty').value='';
   document.getElementById('f-ondemand').checked = false;
-  toggleOrderOnDemandHint();
+  toggleOrderOnDemandHint(); updateOrderQtyHint();
   renderLocationFields({});
   supEditorData=[]; renderSupEditor();
   document.getElementById('dupItemWarning').style.display='none';
@@ -3150,8 +3426,9 @@ function openEdit(id) {
   document.getElementById('f-barcode').value = item.barcode||'';
   document.getElementById('f-mfr').value  = item.mfr_code||'';
   document.getElementById('f-min').value  = item.min_qty||0;
+  document.getElementById('f-orderqty').value = item.order_qty||'';
   document.getElementById('f-ondemand').checked = !!item.orderOnDemand;
-  toggleOrderOnDemandHint();
+  toggleOrderOnDemandHint(); updateOrderQtyHint();
   document.getElementById('f-notes').value= item.notes||'';
   renderLocationFields(getLocations(item));
   document.getElementById('f-mainconn').innerHTML = connOptionsHtml(item.mainConnectionType||'');
@@ -3229,6 +3506,7 @@ async function saveItem() {
   const barcode = document.getElementById('f-barcode').value.trim() || generateBarcodeValue();
   const payload = { name, category:cat, brand, range, type, mainConnectionType, attrA, connectionTypeB, attrB, connectionTypeC, attrC, colour, material,
     mfr_code:document.getElementById('f-mfr').value.trim(), barcode, locations, min_qty:parseInt(document.getElementById('f-min').value)||0,
+    order_qty:Math.max(0, parseInt(document.getElementById('f-orderqty').value)||0),
     notes:document.getElementById('f-notes').value.trim(), suppliers:sups, orderOnDemand: document.getElementById('f-ondemand').checked };
   document.getElementById('saveItemBtn').disabled = true;
   setSync('busy');
@@ -3356,7 +3634,7 @@ function openReorderList() {
   let h = '';
   if (!need.length) h = '<div class="empty-state"><div style="font-size:26px;margin-bottom:8px">🎉</div>Nothing needs reordering!</div>';
   else {
-    h = `<p style="font-size:12px;color:#4a6880;margin-bottom:11px">${need.length} item${need.length !== 1 ? 's' : ''} below minimum or out of stock</p>`;
+    h = `<p style="font-size:12px;color:#4a6880;margin-bottom:11px">${need.length} item${need.length !== 1 ? 's' : ''} low or out of stock</p>`;
     let lastCategory = null;
     groups.forEach(group => {
       if (group.category !== lastCategory) {
@@ -3373,6 +3651,7 @@ function openReorderList() {
             <div style="font-weight:600;color:#e8edf2;font-size:12px">${item.name}</div>
             ${item.mfr_code?`<div class="mfr-code">${item.mfr_code}</div>`:''}
             <div style="margin-top:3px">${sBadge(s)} <span style="font-size:10px;color:#4a6880">Total: ${totalQty(item)} / Min: ${item.min_qty||0}</span></div>
+            ${itemOrderQty(item) ? `<div style="margin-top:4px;font-size:12px;font-weight:700;color:#4cdf8a">🛒 Order ${itemOrderQty(item)}</div>` : ''}
             <div style="margin-top:4px">${locationBreakdownHtml(item, true)}</div>
           </div>
           <div style="text-align:right">
@@ -3489,13 +3768,24 @@ async function confirmCorrectAction() {
     let logDetail, newLocs;
     if (a.type === 'transfer') {
       const fromBefore = locs[a.fromLoc] || 0, toBefore = locs[a.toLoc] || 0;
+      const giver = diff > 0 ? a.toLoc : a.fromLoc, has = Math.max(0, diff > 0 ? toBefore : fromBefore);
+      if (!ALLOW_MINUS && Math.abs(diff) > has) throw new Error(`only ${has} left at ${giver}, so ${Math.abs(diff)} can't be moved. Check the count there first.`);
       newLocs = {...locs, [a.fromLoc]: fromBefore + diff, [a.toLoc]: toBefore - diff};
       logDetail = `${currentUser.name} corrected an earlier transfer of "${a.itemName}" from ${a.qty} to ${newQty} — Reason: ${reason} · ${a.fromLoc}: ${fromBefore} → ${fromBefore+diff} · ${a.toLoc}: ${toBefore} → ${toBefore-diff}`;
     } else {
       const loc = a.location;
-      const before = locs[loc] || 0, after = before + diff;
-      newLocs = {...locs, [loc]: after};
-      logDetail = `${currentUser.name} corrected an earlier "Used ${a.qty}" entry${a.type==='job'?' from the job at '+a.job:''} to ${newQty} — Reason: ${reason} · ${loc}: ${before} → ${after}`;
+      const before = locs[loc] || 0;
+      let change;
+      if (diff > 0) {
+        newLocs = {...locs, [loc]: before + diff};
+        change = `${loc}: ${before} → ${before + diff}`;
+      } else {
+        const t = takeStock(locs, loc, -diff);
+        if (t.short && !ALLOW_MINUS) throw new Error(`only ${-diff - t.short} more at ${loc}. Check the count first.`);
+        newLocs = t.after;
+        change = t.taken.map(x => `${x.location}: ${locs[x.location]} → ${newLocs[x.location]}`).join(' · ');
+      }
+      logDetail = `${currentUser.name} corrected an earlier "Used ${a.qty}" entry${a.type==='job'?' from the job at '+a.job:''} to ${newQty} — Reason: ${reason} · ${change}`;
     }
     await db.collection('items').doc(a.itemId).update(locationsUpdatePayload(newLocs));
     recordStockMovement(item, locs, newLocs, { type: 'Correction', ref: a.job || '', note: reason });
@@ -4689,6 +4979,7 @@ function clearManualInvoice() {
 }
 
 async function applyManualInvoiceToStock() {
+  if (!canAddGoods()) return;
   const validItems = manualInvoiceItems.filter(r=>r.itemId&&r.qty>0);
   if (!validItems.length) { document.getElementById('minvErr').style.display='block'; return; }
   document.getElementById('minvErr').style.display='none';
@@ -4729,6 +5020,7 @@ function createOrderFromManualInvoice() {
   document.getElementById('del-customer-address').value = address;
   document.getElementById('del-notes').value = `${ref ? 'Invoice #' + ref + ' — ' : ''}${notes}`.trim();
 
+  markUnsaved('newDeliveryModal');
   clearManualInvoice();
   toast(`Order pre-filled with ${validItems.length} item${validItems.length!==1?'s':''} — review and save`, 'success');
 }
@@ -4744,6 +5036,7 @@ let oformJobName = '';
 let oformFilename = '';
 
 function openImportOrderForm() {
+  if (!canAddGoods()) return;
   oformRows = []; oformJobName = '';
   document.getElementById('oformFileInput').value = '';
   document.getElementById('oformDropZone').style.display = 'block';
@@ -4973,6 +5266,7 @@ function createOrderFromOrderForm() {
   }
   document.getElementById('del-notes').value = notes;
 
+  markUnsaved('newDeliveryModal');
   closeModal('importOrderFormModal');
   toast(`Order pre-filled with ${matched.length} item${matched.length !== 1 ? 's' : ''} — review and save`, 'success');
 }
@@ -5112,19 +5406,19 @@ const MIGRATION_DELETED_RELICS = [
 ];
 
 const MIGRATION_NEEDS_MANUAL_REVIEW = [
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; Rachel to resolve in the stock app.' },
-  { category:'Radiators', mfrCodes:['80602218','80702204','80702205'], note:'FOR RACHEL — 3 radiators added by Dan on 25-Sep via manage_items have NO App Barcode yet (Stelrad Softline 600x1800 K2 code 80602218; 700x400 K2 80702204; 700x500 K2 80702205). Assign barcodes in the stock app.' },
-  { category:'Fittings M-Press', barcode:'HM2YVDKRB2F', doneWhenCategory:'Waste & Drainage', note:'FOR RACHEL — "40-32mm Reducer", barcode HM2YVDKRB2F: no code, no price, and 40/32 are not copper M-Press sizes (waste or steel). Looks like an unfinished app entry — what was scanned?' },
-  { category:'Fittings M-Press', barcode:'HMD9JOJVFRI', doneWhenPriced:true, note:'FOR RACHEL — "42mm x 35mm Reducer", barcode HMD9JOJVFRI: plausible copper sizes but no code, no price. Unfinished app entry — what was scanned?' },
-  { category:'Valves', barcode:'HMEQPYQ5J5K', note:'FOR RACHEL — row with barcode HMEQPYQ5J5K reads only "Tesla Valve" in the source: no type, size or code. What is it?' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'32', note:'36mm renamed to nominal 32 — now twins an existing 32mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Waste & Drainage', wasteTwinSize:'40', note:'43mm renamed to nominal 40 — now twins an existing 40mm row. Both rows and both barcodes kept; to be resolved in the stock app.' },
+  { category:'Radiators', mfrCodes:['80602218','80702204','80702205'], note:'TO SORT OUT — 3 radiators added by Dan on 25-Sep via manage_items have NO App Barcode yet (Stelrad Softline 600x1800 K2 code 80602218; 700x400 K2 80702204; 700x500 K2 80702205). Assign barcodes in the stock app.' },
+  { category:'Fittings M-Press', barcode:'HM2YVDKRB2F', doneWhenCategory:'Waste & Drainage', note:'TO SORT OUT — "40-32mm Reducer", barcode HM2YVDKRB2F: no code, no price, and 40/32 are not copper M-Press sizes (waste or steel). Looks like an unfinished app entry — what was scanned?' },
+  { category:'Fittings M-Press', barcode:'HMD9JOJVFRI', doneWhenPriced:true, note:'TO SORT OUT — "42mm x 35mm Reducer", barcode HMD9JOJVFRI: plausible copper sizes but no code, no price. Unfinished app entry — what was scanned?' },
+  { category:'Valves', barcode:'HMEQPYQ5J5K', note:'TO SORT OUT — row with barcode HMEQPYQ5J5K reads only "Tesla Valve" in the source: no type, size or code. What is it?' },
 ];
 const CATALOG_SUPPLIERS = [
   'Direct Plumbing Supplies', 'Floor Heating Warehouse', 'B.E.E The Smart Heating Merchant',
@@ -5489,7 +5783,7 @@ async function findOpenReferences(itemsToCheck) {
   const out = [];
   const jobs = await db.collection('jobs').where('status', 'in', OPEN_JOB_STATUSES).get();
   jobs.docs.forEach(d => { const j = d.data(); if (j.isTestData) return;
-    mentions({ items: j.items, deliveryItems: j.deliveryItems }).forEach(id => out.push(`• "${name(id)}" is on the open job at ${j.address || '(no address)'}${j.engineerName ? ' (' + j.engineerName + ')' : ''}`)); });
+    mentions({ items: j.items, itemsBy: j.itemsBy, deliveryItems: j.deliveryItems }).forEach(id => out.push(`• "${name(id)}" is on the open job at ${j.address || '(no address)'}${j.engineerName ? ' (' + j.engineerName + ')' : ''}`)); });
   const dels = await db.collection('deliveries').where('status', '==', 'pending').get();
   dels.docs.forEach(d => { const v = d.data(); if (v.isTestData) return;
     mentions(v.items).forEach(id => out.push(`• "${name(id)}" is on a pending delivery${v.supplier ? ' from ' + v.supplier : ''}${v.jobAddress ? ' for ' + v.jobAddress : ''}`)); });
@@ -6444,11 +6738,11 @@ function exportCSV(){
     rows.push([i.category||'',i.name||'',i.barcode||'',i.mfr_code||'',totalQty(i),...LOCATIONS.map(l=>locs[l]||0),i.min_qty||0,iStatus(i),keys[0]||'',bp?bp.toFixed(2):'',keys.map(k=>`${k}:£${Number(sups[k].price).toFixed(2)}(${sups[k].code_display||cleanCode(sups[k].code||'')||'-'})`).join('|'),i.notes||'']);
   });
   // c ?? '' keeps 0 as "0" (c||'' blanked it); "" is the proper CSV escape for an inch mark
-  dl(rows.map(r=>r.map(c=>`"${String(c ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'),'rachel_materials.csv','text/csv');
+  dl(rows.map(r=>r.map(c=>`"${String(c ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'),'hohm_stock.csv','text/csv');
 }
 function exportReorderCSV(){
   const { groups } = groupedReorderList();
-  const rows=[['Category','Item','Mfr Code','Total Qty',...LOCATIONS,'Min','Status','Best Supplier','Code','Price','Order URL']];
+  const rows=[['Category','Item','Mfr Code','Total Qty',...LOCATIONS,'Min','Suggested Order','Status','Best Supplier','Code','Price','Order URL']];
   const blankRow = () => new Array(rows[0].length).fill('');
   let lastCategory = null;
   groups.forEach(group => {
@@ -6461,7 +6755,7 @@ function exportReorderCSV(){
       const sups=i.suppliers||{}, keys=Object.keys(sups).filter(k=>sups[k]&&sups[k].price>0).sort((a,b)=>Number(sups[a].price)-Number(sups[b].price));
       const bk=keys[0]||'', dc=bk?(sups[bk].code_display||cleanCode(sups[bk].code||'')):'';
       const locs=getLocations(i);
-      rows.push(['  '+(i.category||''),i.name||'',i.mfr_code||'',totalQty(i),...LOCATIONS.map(l=>locs[l]||0),i.min_qty||0,iStatus(i),bk,dc,bk?Number(sups[bk].price).toFixed(2):'',bk?orderUrl(bk,sups[bk].code,i):'']);
+      rows.push(['  '+(i.category||''),i.name||'',i.mfr_code||'',totalQty(i),...LOCATIONS.map(l=>locs[l]||0),i.min_qty||0,itemOrderQty(i)||'',iStatus(i),bk,dc,bk?Number(sups[bk].price).toFixed(2):'',bk?orderUrl(bk,sups[bk].code,i):'']);
     });
   });
   dl(rows.map(r=>r.map(c=>`"${String(c ?? '').replace(/"/g,'""')}"`).join(',')).join('\n'),'reorder_list.csv','text/csv');
@@ -6472,7 +6766,8 @@ function dl(content,filename,type){const a=document.createElement('a');a.href='d
 //  MISC
 // ════════════════════════════════════════
 function closeModal(id){document.getElementById(id).classList.remove('open');}
-document.querySelectorAll('.overlay').forEach(m=>m.addEventListener('click',function(e){if(e.target===this)this.classList.remove('open');}));
+// Clicking outside a window deliberately does nothing — it used to close it and
+// lose whatever had been entered. Windows close with their own buttons only.
 
 // ════════════════════════════════════════
 //  BARCODES — SCAN + GENERATE + PRINT
@@ -6563,7 +6858,8 @@ function onScanNameSearchInput(query) {
   const matches = items.filter(it => itemMatchesSearch(it, q)).slice(0, 8);
   let html = matches.map(it => `<div onmousedown="selectScanNameSearchItem('${it.id}')" style="padding:9px 10px;cursor:pointer;font-size:13px;color:#e8edf2;border-bottom:1px solid #0f1923" onmouseover="this.style.background='#0f1923'" onmouseout="this.style.background=''">${it.name}</div>`).join('');
   if (!matches.length) html += '<div style="padding:9px 10px;font-size:12px;color:#4a6880">No matches</div>';
-  html += `<div onmousedown="openUnregisteredItemModal('scan', '${query.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" style="padding:9px 10px;cursor:pointer;font-size:12px;color:#f0a020;font-weight:600;border-top:1px solid #0f1923">🚩 Can't find it? Log Unregistered Item...</div>`;
+  html += currentUser?.role === 'admin' ? `<div onmousedown="openUnregisteredItemModal('scan', '${query.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" style="padding:9px 10px;cursor:pointer;font-size:12px;color:#f0a020;font-weight:600;border-top:1px solid #0f1923">🚩 Can't find it? Log Unregistered Item...</div>`
+    : '<div style="padding:8px 10px;font-size:11px;color:#f0a020;border-top:1px solid #0f1e30">Can\'t find it? Tell the office and they\'ll add it.</div>';
   resultsEl.innerHTML = html;
   resultsEl.style.display = 'block';
 }
@@ -6672,29 +6968,28 @@ async function confirmScanUse(itemId) {
   const loc = document.getElementById('scan-loc').value;
   const job = document.getElementById('scan-job')?.value.trim()||'';
   const errEl = document.getElementById('scanActionErr');
-  const locs = getLocations(item);
-  const available = locs[loc]||0;
   if (qty < 1) { errEl.textContent='Enter at least 1.'; errEl.style.display='block'; return; }
   if (!job) { errEl.textContent='Please enter the job site\'s first line of address and postcode — this is required so material cost can be tracked per job.'; errEl.style.display='block'; return; }
-  if (qty > available) {
-    if (!confirm(`Only ${available} showing at ${loc} — this will take it negative (${available - qty}). Continue anyway? It'll be flagged for admin to check.`)) return;
-  }
-  const newLocs = {...locs, [loc]: available - qty};
+  const use = await takeStockAsking(itemId, loc, qty);
+  if (!use) return;
+  const { before: locs, after: newLocs, taken, short, flags } = use;
   setSync('busy');
   try {
     await db.collection('items').doc(itemId).update(locationsUpdatePayload(newLocs));
     recordStockMovement(item, locs, newLocs, { type: 'Used (scan)', ref: job });
     await logAction('qty', `Stock used (scan): ${item.name}${job?' ('+job+')':''}`,
-      `${currentUser.name} scanned & used ${qty} from ${loc}${job?' · Job: '+job:''} · ${available}→${available-qty}`);
-    await recordMyAction({ type: 'use', itemId, itemName: item.name, location: loc, qty, job });
+      `${currentUser.name} scanned & used ${qty} (${takenText(taken)})${job?' · Job: '+job:''}${taken.map(t => ` · ${t.location}: ${locs[t.location]} → ${newLocs[t.location]}`).join('')}`);
+    for (const t of taken) await recordMyAction({ type: 'use', itemId, itemName: item.name, location: t.location, qty: t.qty, job });
+    await raiseStockFlags(job, flags);
     setSync('ok');
     closeModal('scanActionModal');
-    toast(`✓ ${qty}× ${item.name} used from ${loc}`, 'success');
+    toast(`✓ ${qty}× ${item.name} used: ${takenText(taken)}${short ? ` · office told about the other ${short}` : ''}`, 'success');
     startScanner();
   } catch(e) { setSync('err'); errEl.textContent='Failed: '+e.message; errEl.style.display='block'; }
 }
 
 async function confirmScanAdd(itemId) {
+  if (!canAddGoods()) return;
   const item = items.find(i => i.id===itemId); if(!item) return;
   const qty = parseInt(document.getElementById('scan-qty').value)||0;
   const loc = document.getElementById('scan-loc').value;
@@ -6814,7 +7109,9 @@ async function printSelectedLabels() {
 // ════════════════════════════════════════
 let jobActive = false;
 let jobAddress = '';
-let jobItems = [];          // added by the engineer on site: [{id, name, barcode, qty, location}]
+let jobItems = [];          // added by ME on site: [{id, name, barcode, qty, location}]
+let jobOtherLines = [];     // added by other people on the same job: [{key, name, lines}]
+let jobEarlierDelivered = {}; // delivered to this address on another job: {itemId: qty}
 let jobDeliveryItems = [];  // added automatically when a delivery for this job is confirmed
 let jobDraftId = null;      // Firestore id of the job open on this device (name kept from the old "draft" days)
 let jobCodeReader = null;
@@ -6851,13 +7148,48 @@ function jobPostcode(a) {
 function sameJobAddress(a, b) {
   const na = normJobAddress(a), nb = normJobAddress(b);
   if (!na || !nb) return false;
-  if (na === nb) return true;
+  if (na === nb || squashAddress(a) === squashAddress(b)) return true;
   const pa = jobPostcode(a), pb = jobPostcode(b);
   if (pa && pa === pb) {
     const ha = na.split(' ')[0], hb = nb.split(' ')[0];
     return ha === hb; // same postcode and same house number/name
   }
   return false;
+}
+
+// Same address typed with different spacing ("18mill lane" / "18 Mill Lane")
+function squashAddress(a) { return normJobAddress(a).replace(/ /g, ''); }
+// Probably the same: one is the start of the other ("18 Mill Lane" / "18 Mill Lane, CW5 6YG").
+// Only ever used to ask or to pre-select, never to decide.
+function similarJobAddress(a, b) {
+  if (sameJobAddress(a, b)) return true;
+  const pa = jobPostcode(a), pb = jobPostcode(b);
+  if (pa && pb && pa !== pb) return false;
+  const [short, long] = [squashAddress(a), squashAddress(b)].sort((x, y) => x.length - y.length);
+  return short.length >= 6 && long.startsWith(short);
+}
+
+// ── Who added what ──
+// Several people can be on one job, so each person's parts are stored under their own
+// name (itemsBy.<person>). Phones only save their own part of it, so nobody can wipe
+// out somebody else's list. Jobs opened before this kept one list in `items`; that
+// counts as belonging to the job's engineer.
+function jobPersonKey(uid) { return String(uid || '').replace(/[.~*\/\[\]]/g, '_') || 'unknown'; }
+function myJobKey() { return jobPersonKey(myJobUid()); }
+function jobPeopleLines(j) {
+  const people = {};
+  Object.entries(j.itemsBy || {}).forEach(([key, p]) => { people[key] = { key, name: p.name || key, lines: (p.lines || []).slice() }; });
+  if ((j.items || []).length) {
+    const key = jobPersonKey(j.engineerUid || j.engineerName);
+    const p = people[key] = people[key] || { key, name: j.engineerName || key, lines: [] };
+    p.lines = [...j.items, ...p.lines];
+  }
+  return Object.values(people);
+}
+function readJobLines(j) {
+  const people = jobPeopleLines(j);
+  const mine = people.find(p => p.key === myJobKey());
+  return { mine: mine ? mine.lines : [], others: people.filter(p => p.key !== myJobKey() && p.lines.length) };
 }
 
 async function fetchOpenJobs() {
@@ -6868,9 +7200,10 @@ async function fetchOpenJobs() {
 }
 
 function jobLineCounts(j) {
-  const scanned = (j.items || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  const used = jobPeopleLines(j).flatMap(p => p.lines);
+  const scanned = used.reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const delivered = (j.deliveryItems || []).reduce((s, i) => s + (Number(i.qty) || 0), 0);
-  return {scanned, delivered, empty: !(j.items || []).length && !(j.deliveryItems || []).length};
+  return {scanned, delivered, empty: !used.length && !(j.deliveryItems || []).length};
 }
 
 function renderJobPage() {
@@ -6895,7 +7228,8 @@ async function refreshMyOpenJobs() {
   try {
     const all = await fetchOpenJobs();
     const me = myJobUid();
-    myOpenJobs = all.filter(j => j.engineerUid === me || (!j.engineerUid && j.engineerName === currentUser.name));
+    // Mine = jobs I own or have joined
+    myOpenJobs = all.filter(j => j.engineerUid === me || (!j.engineerUid && j.engineerName === currentUser.name) || !!j.itemsBy?.[myJobKey()]);
     // Anyone can see and open other open jobs, but practice mode only ever
     // sees practice jobs, so it can never complete a real one.
     otherOpenJobs = all.filter(j => !myOpenJobs.includes(j) && (!currentUser?.isTester || j.isTestData));
@@ -6920,7 +7254,7 @@ function openJobCard(j, mine) {
   return `<div style="background:#0f1e30;border:1px solid ${isCurrent ? '#3a7bd5' : '#1e3248'};border-radius:7px;padding:9px 11px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
     <div style="flex:1;min-width:0">
       <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escJobHtml(j.address)}</div>
-      <div style="font-size:11px;color:#6b8fad;margin-top:2px">${mine ? '' : escJobHtml(j.engineerName || '?') + ' · '}${bits.join(' · ')}${startedStr ? ' · ' + startedStr : ''}</div>
+      <div style="font-size:11px;color:#6b8fad;margin-top:2px">${mine && j.engineerUid === myJobUid() ? '' : escJobHtml(j.engineerName || '?') + "'s job · "}${bits.join(' · ')}${startedStr ? ' · ' + startedStr : ''}</div>
       ${jobEngineerPicker(j)}
     </div>
     ${!mine ? `<button class="btn btn-outline" style="padding:6px 12px;font-size:12px" data-jobid="${j.id}" onclick="openJob(this.dataset.jobid)">${isCurrent ? 'Back to job' : 'Open'}</button>` : ''}
@@ -6963,7 +7297,7 @@ async function changeJobEngineer(sel) {
     // If I had it open and it's no longer mine, close it on my screen.
     if (jobActive && jobDraftId === jobId && jobUidForName(to) !== myJobUid()) {
       try { if (localStorage.getItem(lastJobKey()) === jobId) localStorage.removeItem(lastJobKey()); } catch(e) {}
-      jobActive = false; jobDraftId = null; jobItems = []; jobDeliveryItems = []; jobAddress = '';
+      jobActive = false; jobDraftId = null; jobItems = []; jobOtherLines = []; jobEarlierDelivered = {}; jobDeliveryItems = []; jobAddress = '';
       showJobView();
     }
     await logAction('job', `Job moved: ${addr}`, `${currentUser.name} moved the open job at ${addr} from ${was || 'nobody'} to ${to}`);
@@ -7016,13 +7350,42 @@ async function openJob(id) {
 function setCurrentJob(id, data) {
   jobDraftId = id;
   jobAddress = data.address || '';
-  jobItems = data.items || [];
+  currentJobOwnerKey = jobPersonKey(data.engineerUid || data.engineerName);
+  const lines = readJobLines(data);
+  jobItems = lines.mine; jobOtherLines = lines.others;
   jobDeliveryItems = data.deliveryItems || [];
+  jobEarlierDelivered = {};
+  loadEarlierDeliveries(id, jobAddress);
   jobActive = true;
   jobListView = false;
   try { localStorage.setItem(lastJobKey(), id); } catch(e) {}
   subscribeCurrentJob(id);
   openJobActive();
+}
+
+// What was delivered to this address on another job (open, or completed in the last 90 days),
+// so it can be pointed out before the same parts are logged again as used from stock.
+async function loadEarlierDeliveries(id, address) {
+  try {
+    const done = await db.collection('jobs').where('status', '==', 'completed').get();
+    const since = Date.now() - 90 * 86400000, found = {};
+    const add = (list) => list.forEach(l => { found[l.id] = (found[l.id] || 0) + (Number(l.qty) || 0); });
+    const fits = j => j.id !== id && similarJobAddress(j.address, address) && !!j.isTestData === !!currentUser?.isTester;
+    done.docs.map(d => ({ ...d.data(), id: d.id })).filter(j => fits(j) && tsMillis(j.completedAt) >= since)
+      .forEach(j => add((j.items || []).filter(l => l.fromDelivery)));
+    (await fetchOpenJobs()).filter(fits).forEach(j => add(j.deliveryItems || []));
+    if (id !== jobDraftId) return;
+    jobEarlierDelivered = found;
+    if (Object.keys(found).length) renderJobItemList();
+  } catch (e) { console.warn('Could not check earlier deliveries', e); }
+}
+function deliveredToJob(itemId) {
+  return (jobDeliveryItems || []).filter(d => d.id === itemId).reduce((s, d) => s + (Number(d.qty) || 0), 0) + (jobEarlierDelivered[itemId] || 0);
+}
+// Asked once, when an item that was delivered to this job is first added as used
+function okToAddDelivered(item) {
+  const n = deliveredToJob(item.id);
+  return !n || confirm(`${n} × ${item.name} already delivered to this job, so it's already counted.\n\nOnly add it if you used EXTRA ones from the van or the Yard. Add extras?`);
 }
 
 // Live link to the open job, so items from a delivery confirmed on another
@@ -7034,7 +7397,24 @@ function subscribeCurrentJob(id) {
       if (id !== jobDraftId || !jobActive) return;
       if (!doc.exists) { toast('This job was removed', 'info'); closeCurrentJobLocal(); return; }
       const d = doc.data();
-      if (!OPEN_JOB_STATUSES.includes(d.status)) { toast('This job was completed on another device', 'info'); closeCurrentJobLocal(); return; }
+      if (!OPEN_JOB_STATUSES.includes(d.status)) {
+        // Anything I added that didn't make it into the completed job must not vanish quietly
+        const missed = jobItems.filter(ji => !(d.items || []).some(x => x.id === ji.id && x.addedBy === currentUser.name && Number(x.qty) === Number(ji.qty)));
+        if (missed.length) {
+          const what = missed.map(m => `${m.name} ×${m.qty}`).join(', ');
+          if (!currentUser?.isTester) logAction('edit', `Missed off a completed job: ${jobAddress}`, `${d.completedBy || 'Someone'} completed the job before these from ${currentUser.name} were included, so no stock was taken off: ${what}`);
+          toast(`This job was completed without your last parts. Tell the office: ${what}`, 'error');
+        } else toast('This job was completed on another device', 'info');
+        closeCurrentJobLocal(); return;
+      }
+      currentJobOwnerKey = jobPersonKey(d.engineerUid || d.engineerName);
+      const lines = readJobLines(d);
+      let changed = false;
+      if (JSON.stringify(lines.others) !== JSON.stringify(jobOtherLines)) { jobOtherLines = lines.others; changed = true; }
+      // My own list changed somewhere else (my other device, or the office). Ignored while
+      // this phone still has something of its own waiting to be sent.
+      if (!doc.metadata?.hasPendingWrites && JSON.stringify(lines.mine) !== JSON.stringify(jobItems)) { jobItems = lines.mine; changed = true; }
+      if (changed) renderJobItemList();
       const next = d.deliveryItems || [];
       if (JSON.stringify(next) !== JSON.stringify(jobDeliveryItems)) {
         const added = next.length - jobDeliveryItems.length;
@@ -7051,26 +7431,48 @@ function unsubscribeCurrentJob() { if (unsubCurrentJob) { try { unsubCurrentJob(
 function closeCurrentJobLocal() {
   unsubscribeCurrentJob();
   stopJobScanner();
-  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobDeliveryItems = [];
+  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobOtherLines = []; jobEarlierDelivered = {}; jobDeliveryItems = [];
   showJobView();
   refreshMyOpenJobs();
   loadJobHistory();
 }
 
+// Changes one person's list only. If they are the job's engineer, their old-style list
+// has been read into it already, so it is emptied.
+function jobLinesPayload(key, person) {
+  const p = { ['itemsBy.' + key]: person, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  if (key === currentJobOwnerKey) p.items = [];
+  return p;
+}
+let currentJobOwnerKey = '';
+// Someone else's line: anyone can say where it came from if that's missing; only the office can remove it.
+async function saveOtherPerson(key) {
+  const p = jobOtherLines.find(x => x.key === key); if (!p || !jobDraftId) return;
+  try { await db.collection('jobs').doc(jobDraftId).update(jobLinesPayload(key, { name: p.name, lines: p.lines })); }
+  catch(e) { toast('Could not save the job: ' + e.message, 'error'); }
+}
+function jobSetOtherLocation(key, idx, location) {
+  const p = jobOtherLines.find(x => x.key === key); if (!p?.lines[idx]) return;
+  p.lines[idx] = { ...p.lines[idx], location };
+  renderJobItemList(); saveOtherPerson(key);
+}
+function jobRemoveOther(key, idx) {
+  const p = jobOtherLines.find(x => x.key === key); if (!p?.lines[idx] || currentUser?.role !== 'admin') return;
+  if (!confirm(`Remove ${p.lines[idx].name} ×${p.lines[idx].qty}, added by ${p.name}?`)) return;
+  p.lines.splice(idx, 1);
+  renderJobItemList(); saveOtherPerson(key);
+}
+
 async function saveDraftToFirestore() {
   if (!currentUser) return;
-  // Only the engineer's own lines and the address are written here. Delivery
-  // lines live in deliveryItems and are never overwritten from this phone.
-  const payload = {
-    address: jobAddress,
-    items: jobItems,
-    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-  };
+  // Only MY OWN lines are written here. Other people's lines and delivery
+  // lines are never overwritten from this phone.
+  const mine = { name: currentUser.name, lines: jobItems };
   try {
     if (jobDraftId) {
-      await db.collection('jobs').doc(jobDraftId).update(payload);
+      await db.collection('jobs').doc(jobDraftId).update(jobLinesPayload(myJobKey(), mine));
     } else {
-      const ref = await db.collection('jobs').add({...payload, status: 'open', deliveryItems: [], engineerUid: myJobUid(), engineerName: currentUser.name,
+      const ref = await db.collection('jobs').add({address: jobAddress, items: [], itemsBy: {[myJobKey()]: mine}, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), status: 'open', deliveryItems: [], engineerUid: myJobUid(), engineerName: currentUser.name,
         isTestData: !!currentUser?.isTester, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
       jobDraftId = ref.id;
       subscribeCurrentJob(ref.id);
@@ -7081,13 +7483,27 @@ async function saveDraftToFirestore() {
 }
 
 // ── Start / open / step back ──
+async function joinJob(j) {
+  await openJob(j.id);
+  if (jobDraftId !== j.id) return;
+  const already = j.engineerUid === myJobUid() || !!j.itemsBy?.[myJobKey()];
+  if (!already) await saveDraftToFirestore(); // puts the job in My Jobs
+  toast(already ? 'This job was already open' : `Joined ${j.engineerName || 'the'}${j.engineerName ? "'s" : ''} job at ${j.address}`, 'success');
+}
 async function startJob() {
   const addr = document.getElementById('jobAddressInput').value.trim();
   if (!addr) { toast('Please enter the job site\'s first line of address and postcode', 'error'); return; }
-  const twin = myOpenJobs.find(j => sameJobAddress(j.address, addr));
-  if (twin && confirm(`You already have an open job at "${twin.address}". Open that one instead of starting another?`)) {
+  // One job per address: if anyone has it open, join it
+  let open = [...myOpenJobs, ...otherOpenJobs];
+  // No signal: don't keep them waiting, use the list already on screen
+  try { open = await Promise.race([fetchOpenJobs(), new Promise((_, no) => setTimeout(() => no(new Error('no signal')), 5000))]); } catch(e) { console.warn('Using the job list on screen', e); }
+  open = open.filter(j => !!j.isTestData === !!currentUser?.isTester);
+  const same = open.find(j => sameJobAddress(j.address, addr));
+  const maybe = same ? null : open.find(j => similarJobAddress(j.address, addr));
+  const twin = same || (maybe && confirm(`${maybe.engineerName || 'Someone'} has a job open at "${maybe.address}".\n\nIs this the same job? OK = join it. Cancel = start a separate job.`) ? maybe : null);
+  if (twin) {
     document.getElementById('jobAddressInput').value = '';
-    return openJob(twin.id);
+    return joinJob(twin);
   }
   const ref = db.collection('jobs').doc();
   const data = {
@@ -7154,7 +7570,7 @@ async function restoreOpenJobOnLogin() {
 function resetJobStateOnLogout() {
   unsubscribeCurrentJob();
   try { stopJobScanner(); } catch(e) {}
-  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobDeliveryItems = [];
+  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobOtherLines = []; jobEarlierDelivered = {}; jobDeliveryItems = [];
   myOpenJobs = []; otherOpenJobs = []; jobListView = false;
 }
 
@@ -7210,7 +7626,8 @@ function onJobNameSearchInput(query) {
   const matches = items.filter(it => itemMatchesSearch(it, q)).slice(0, 8);
   let html = matches.map(it => `<div onmousedown="selectJobNameSearchItem('${it.id}')" style="padding:8px 10px;cursor:pointer;font-size:12px;color:#e8edf2;border-bottom:1px solid #0f1e30" onmouseover="this.style.background='#0f1e30'" onmouseout="this.style.background=''">${it.name}</div>`).join('');
   if (!matches.length) html += '<div style="padding:8px 10px;font-size:11px;color:#4a6880">No matches</div>';
-  html += `<div onmousedown="openUnregisteredItemModal('job', '${query.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" style="padding:8px 10px;cursor:pointer;font-size:11px;color:#f0a020;font-weight:600;border-top:1px solid #0f1e30">🚩 Can't find it? Log Unregistered Item...</div>`;
+  html += currentUser?.role === 'admin' ? `<div onmousedown="openUnregisteredItemModal('job', '${query.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;')}')" style="padding:8px 10px;cursor:pointer;font-size:11px;color:#f0a020;font-weight:600;border-top:1px solid #0f1e30">🚩 Can't find it? Log Unregistered Item...</div>`
+    : '<div style="padding:8px 10px;font-size:11px;color:#f0a020;border-top:1px solid #0f1e30">Can\'t find it? Tell the office and they\'ll add it.</div>';
   resultsEl.innerHTML = html;
   resultsEl.style.display = 'block';
 }
@@ -7221,7 +7638,8 @@ function selectJobNameSearchItem(itemId) {
   document.getElementById('jobNameSearch').value = '';
   document.getElementById('jobNameSearchResults').style.display = 'none';
   const existing = jobItems.find(j => j.id === item.id);
-  if (existing) { existing.qty++; } else { jobItems.push({ id: item.id, name: item.name, barcode: item.barcode||'', qty: 1, location: defaultJobLocation(currentUser.name) }); }
+  if (!existing && !okToAddDelivered(item)) return;
+  if (existing) { existing.qty++; } else { jobItems.push({ id: item.id, name: item.name, barcode: item.barcode||'', qty: 1, location: '' }); }
   const flash = document.getElementById('jobScanFlash');
   flash.style.display = 'block';
   flash.style.background = '#0f2e1a';
@@ -7253,10 +7671,11 @@ function handleJobBarcode(code) {
   }
   // Add or increment
   const existing = jobItems.find(j => j.id === item.id);
+  if (!existing && !okToAddDelivered(item)) return;
   if (existing) {
     existing.qty++;
   } else {
-    jobItems.push({ id: item.id, name: item.name, barcode: code, qty: 1, location: defaultJobLocation(currentUser.name) });
+    jobItems.push({ id: item.id, name: item.name, barcode: code, qty: 1, location: '' });
   }
   flash.style.display = 'block';
   flash.style.background = '#0f2e1a';
@@ -7267,6 +7686,28 @@ function handleJobBarcode(code) {
   saveDraftToFirestore();
 }
 
+// One button per place, with what the app shows there. Nothing is picked for them.
+function jobLocationButtons(ji, key, idx) {
+  const item = items.find(i => i.id === ji.id), locs = item ? getLocations(item) : {};
+  return `<div style="font-size:10px;color:${ji.location ? '#4a6880' : '#f0a020'};margin-top:4px">${ji.location ? 'Taken from' : '⚠ Tap where you took it from'}</div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:3px">${LOCATIONS.map(l => `<button type="button" data-key="${escJobHtml(key)}" data-loc="${escJobHtml(l)}" onclick="pickJobLocation(this, ${idx})"
+      style="padding:6px 10px;font-size:11px;border-radius:6px;cursor:pointer;border:1px solid ${ji.location === l ? '#3a7bd5' : '#2a4060'};background:${ji.location === l ? '#3a7bd5' : '#0f1e30'};color:${ji.location === l ? '#fff' : '#8ab4d8'}">${escJobHtml(l)} (${Number(locs[l]) || 0})</button>`).join('')}</div>`;
+}
+function pickJobLocation(btn, idx) {
+  if (btn.dataset.key) jobSetOtherLocation(btn.dataset.key, idx, btn.dataset.loc);
+  else jobSetItemLocation(idx, btn.dataset.loc);
+}
+function jobDeliveredHint(ji) {
+  const n = deliveredToJob(ji.id);
+  return n ? `<div style="font-size:10px;color:#f0a020;margin-top:3px">📦 ${n} already delivered to this job. Only extras from the van or Yard go here.</div>` : '';
+}
+// Warns while the job is open that the location hasn't got enough
+function jobStockHint(ji) {
+  const item = items.find(i => i.id === ji.id); if (!item || !ji.location) return '';
+  const line = shortLine(0, item, getLocations(item), ji.location, Number(ji.qty) || 0);
+  return line ? `<div style="font-size:10px;color:#f0a020;margin-top:3px">⚠ App only shows ${line.have} here. You'll be asked where the other ${line.short} came from.</div>` : '';
+}
+
 function renderJobItemList() {
   const list = document.getElementById('jobItemList');
   const count = document.getElementById('jobItemCount');
@@ -7274,7 +7715,8 @@ function renderJobItemList() {
   const completeBtn = document.getElementById('jobCompleteBtn');
   const removeBtn = document.getElementById('jobRemoveEmptyBtn');
   const del = jobDeliveryItems || [];
-  if (!jobItems.length && !del.length) {
+  const others = jobOtherLines || [];
+  if (!jobItems.length && !del.length && !others.length) {
     list.innerHTML = '<div style="color:#4a6880;font-size:12px;text-align:center;padding:16px 0">No items scanned yet</div>';
     count.textContent = '';
     clearBtn.style.display = 'none';
@@ -7283,15 +7725,15 @@ function renderJobItemList() {
     return;
   }
   if (removeBtn) removeBtn.style.display = 'none';
-  const total = jobItems.reduce((s, i) => s + i.qty, 0) + del.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+  const total = jobItems.reduce((s, i) => s + i.qty, 0) + others.flatMap(p => p.lines).reduce((s, i) => s + (Number(i.qty) || 0), 0) + del.reduce((s, i) => s + (Number(i.qty) || 0), 0);
   count.textContent = `(${total} unit${total!==1?'s':''})`;
   clearBtn.style.display = jobItems.length ? 'inline' : 'none';
   completeBtn.style.display = 'block';
   const deliveryHtml = del.map(di => `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1e3248;gap:8px;flex-wrap:wrap">
       <div style="flex:1;min-width:0">
-        <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escJobHtml(di.name)} <span style="font-size:9px;color:#4cdf8a;font-weight:700">📦 FROM DELIVERY</span></div>
-        <div style="font-size:11px;color:#4a6880">${escJobHtml(di.barcode || '')}${di.supplier ? ' · ' + escJobHtml(di.supplier) : ''}${di.confirmedBy ? ' · confirmed by ' + escJobHtml(di.confirmedBy) : ''}</div>
+        <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escJobHtml(di.name)}</div>
+        <div style="font-size:11px;color:#4a6880"><span style="font-size:10px;color:#4cdf8a;font-weight:700">📦 DELIVERED TO JOB</span> ${escJobHtml(di.barcode || '')}${di.supplier ? ' · ' + escJobHtml(di.supplier) : ''}${di.confirmedBy ? ' · confirmed by ' + escJobHtml(di.confirmedBy) : ''}</div>
       </div>
       <span style="font-size:14px;font-weight:700;color:#4cdf8a;min-width:20px;text-align:center;margin-left:8px">${di.qty}</span>
     </div>`).join('');
@@ -7300,9 +7742,7 @@ function renderJobItemList() {
       <div style="flex:1;min-width:0">
         <div style="font-size:13px;font-weight:600;color:#e8edf2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ji.name}${ji.fromDelivery?' <span style="font-size:9px;color:#4cdf8a;font-weight:700">📦 FROM DELIVERY</span>':''}</div>
         <div style="font-size:11px;color:#4a6880">${ji.barcode}</div>
-        ${ji.fromDelivery ? '' : `<select onchange="jobSetItemLocation(${idx}, this.value)" style="margin-top:4px;font-size:10px;padding:2px 5px;background:#0f1e30;border:1px solid #2a4060;border-radius:4px;color:#8ab4d8">
-          ${LOCATIONS.map(l=>`<option value="${l}"${(ji.location||defaultJobLocation(currentUser.name))===l?' selected':''}>Using from: ${l}</option>`).join('')}
-        </select>`}
+        ${ji.fromDelivery ? '' : jobLocationButtons(ji, '', idx) + jobDeliveredHint(ji) + jobStockHint(ji)}
       </div>
       <div style="display:flex;align-items:center;gap:6px;margin-left:8px">
         <button onclick="jobAdjQty(${idx},-1)" style="background:#1e3248;border:none;color:#e8edf2;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1">−</button>
@@ -7310,11 +7750,21 @@ function renderJobItemList() {
         <button onclick="jobAdjQty(${idx},1)" style="background:#1e3248;border:none;color:#e8edf2;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1">+</button>
         <button onclick="jobRemoveItem(${idx})" style="background:#3a1010;border:none;color:#ff6b6b;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:11px">✕</button>
       </div>
-    </div>`).join('') + (del.length ? '<div style="font-size:10px;color:#4a6880;margin-top:6px">📦 Delivery items went straight to this job, so they never touch van or yard stock. Anything left over can be put into stock when you complete the job.</div>' : '');
+    </div>`).join('') + others.map(p => `
+    <div style="font-size:10px;font-weight:700;color:#6b8fad;text-transform:uppercase;letter-spacing:.4px;margin:10px 0 2px">Added by ${escJobHtml(p.name)}</div>` + p.lines.map((ji, idx) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1e3248;gap:8px;flex-wrap:wrap">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600;color:#e8edf2">${escJobHtml(ji.name)}</div>
+        ${ji.location ? `<div style="font-size:11px;color:#4a6880">From ${escJobHtml(ji.location)}</div>` : jobLocationButtons(ji, p.key, idx)}${jobDeliveredHint(ji)}
+      </div>
+      <span style="font-size:14px;font-weight:700;color:#3a7bd5">${Number(ji.qty) || 0}</span>
+      ${currentUser?.role === 'admin' ? `<button data-key="${escJobHtml(p.key)}" onclick="jobRemoveOther(this.dataset.key, ${idx})" style="background:#3a1010;border:none;color:#ff6b6b;width:24px;height:24px;border-radius:50%;cursor:pointer;font-size:11px">✕</button>` : ''}
+    </div>`).join('')).join('') + (del.length ? '<div style="font-size:10px;color:#4a6880;margin-top:6px">📦 Delivery items went straight to this job, so they never touch van or yard stock. Anything left over can be put into stock when you complete the job.</div>' : '');
 }
 
 function jobSetItemLocation(idx, location) {
   jobItems[idx].location = location;
+  renderJobItemList();
   saveDraftToFirestore();
 }
 
@@ -7331,7 +7781,7 @@ function jobRemoveItem(idx) {
 }
 
 function clearJobList() {
-  if (!confirm('Clear all items from this job?')) return;
+  if (!confirm('Clear everything you added to this job? Deliveries and parts added by other people stay.')) return;
   jobItems = [];
   renderJobItemList();
   saveDraftToFirestore();
@@ -7360,18 +7810,45 @@ async function completeJobOnce() {
     if (fresh.exists && !OPEN_JOB_STATUSES.includes(fresh.data().status)) {
       toast('This job has already been completed', 'info'); closeCurrentJobLocal(); return;
     }
-    if (fresh.exists) jobDeliveryItems = fresh.data().deliveryItems || jobDeliveryItems;
+    if (fresh.exists) { jobDeliveryItems = fresh.data().deliveryItems || jobDeliveryItems; jobOtherLines = readJobLines(fresh.data()).others; }
   } catch(e) { console.warn('Could not refresh delivery lines before completing', e); }
-  const usedLines = jobItems.slice();
+  const othersShown = JSON.stringify(jobOtherLines), deliveriesShown = JSON.stringify(jobDeliveryItems || []);
+  const usedLines = [...jobItems.map(l => ({ ...l, addedBy: currentUser.name })), ...jobOtherLines.flatMap(p => p.lines.map(l => ({ ...l, addedBy: p.name })))];
   const deliveryLines = (jobDeliveryItems || []).map(d => ({ id: d.id, name: d.name, barcode: d.barcode || '', qty: Number(d.qty) || 0, fromDelivery: true, deliveryId: d.deliveryId || null, supplier: d.supplier || '' }));
   const allLines = [...deliveryLines, ...usedLines];
   if (!allLines.length) { subscribeCurrentJob(completedJobId); toast('No items on this job yet', 'error'); return; }
+  const noPlace = usedLines.filter(l => !l.fromDelivery && !l.location);
+  if (noPlace.length) {
+    renderJobItemList(); subscribeCurrentJob(completedJobId);
+    toast(`Tap where you took it from: ${noPlace.map(l => l.name).slice(0, 3).join(', ')}${noPlace.length > 3 ? ` and ${noPlace.length - 3} more` : ''}`, 'error');
+    return;
+  }
+  // Anything a location hasn't got enough of: ask before closing the job
+  const shortLines = [], checked = {};
+  for (const ji of usedLines) {
+    const cached = items.find(i => i.id === ji.id);
+    if (ji.fromDelivery || !cached) continue;
+    if (!checked[ji.id]) {
+      let fresh = cached;
+      try { const snap = await db.collection('items').doc(ji.id).get(); if (snap.exists) fresh = { ...cached, ...snap.data(), id: ji.id }; } catch(e) { console.warn('Using the figures on screen', e); }
+      checked[ji.id] = getLocations(fresh);
+    }
+    const loc = ji.location || defaultJobLocation(currentUser.name);
+    const line = shortLine(usedLines.indexOf(ji), cached, checked[ji.id], loc, ji.qty);
+    if (line) shortLines.push(line);
+    checked[ji.id] = takeStock(checked[ji.id], loc, ji.qty).after;
+  }
+  const whereFrom = shortLines.length ? await askWhereFrom(shortLines) : {};
+  if (!whereFrom) { subscribeCurrentJob(completedJobId); return; }
+  const doubled = usedLines.filter((l, n) => !l.fromDelivery && deliveredToJob(l.id) && usedLines.findIndex(x => x.id === l.id) === n).map(l => `${l.name} (${deliveredToJob(l.id)} delivered, ${usedLines.filter(x => x.id === l.id && !x.fromDelivery).reduce((t, x) => t + x.qty, 0)} logged)`);
   const deductUnits = usedLines.filter(i => !i.fromDelivery).reduce((s,i)=>s+i.qty,0);
   const deliveredUnits = allLines.filter(i => i.fromDelivery).reduce((s,i)=>s+i.qty,0);
   const msg = `Complete the job at "${completedAddress}"?\n\n` +
     (deductUnits ? `${deductUnits} unit(s) will be taken off the stock locations shown against each item.\n` : '') +
     (deliveredUnits ? `${deliveredUnits} unit(s) from deliveries are already on the job (no stock change).\n` : '') +
-    `\nThe job will then be closed.`;
+    (doubled.length ? `\n⚠ Delivered AND logged as used: ${doubled.join(', ')}. Go back and remove them unless they were extras.\n` : '') +
+    (jobOtherLines.length ? `\nThis includes parts added by ${jobOtherLines.map(p => p.name).join(' and ')}.\n` : '') +
+    `\nThis closes the job for everyone. If anyone is going back, leave it open.`;
   if (!confirm(msg)) { subscribeCurrentJob(completedJobId); return; }
 
   stopJobScanner();
@@ -7381,16 +7858,20 @@ async function completeJobOnce() {
 
   try {
     setSync('busy');
-    let wentNegative = [];
+    let flags = [], fromYard = [];
     // One transaction: re-reads the job and every item from the server, then takes the stock off
     // and closes the job together. If the job was already closed (another tap or another phone),
     // or anything fails, nothing is taken off — so a job can never be deducted twice.
     await db.runTransaction(async tx => {
-      wentNegative = [];
+      flags = []; fromYard = [];
+      const takenByLine = new Map();
       const jobRef = db.collection('jobs').doc(completedJobId);
       const jobSnap = await tx.get(jobRef);
       if (jobSnap.exists && !OPEN_JOB_STATUSES.includes(jobSnap.data().status)) {
         const err = new Error('This job has already been completed'); err.alreadyDone = true; throw err;
+      }
+      if (jobSnap.exists && (JSON.stringify(readJobLines(jobSnap.data()).others) !== othersShown || JSON.stringify(jobSnap.data().deliveryItems || []) !== deliveriesShown)) {
+        const err = new Error('Something was just added to this job'); err.jobChanged = true; throw err;
       }
       const working = {};
       for (const id of itemIds) {
@@ -7402,12 +7883,17 @@ async function completeJobOnce() {
       for (const ji of deductLines) {
         const w = working[ji.id]; if (!w) continue;
         const useLoc = ji.location || vanLocation;
-        w.after[useLoc] = (w.after[useLoc] || 0) - ji.qty;
+        const answer = whereFrom[usedLines.indexOf(ji)];
+        const t = takeStock(w.after, useLoc, ji.qty, answer === 'yard');
+        w.after = t.after;
+        takenByLine.set(ji, t.taken);
+        const yard = useLoc !== 'Yard' && t.taken.find(x => x.location === 'Yard');
+        if (yard) fromYard.push(`${w.item.name} ×${yard.qty}`);
+        if (t.short) flags.push({ itemId: ji.id, itemName: w.item.name, qty: t.short, location: useLoc, reason: answer === 'pickup' ? 'pickup' : 'count', by: ji.addedBy || currentUser.name });
       }
       for (const id of Object.keys(working)) {
         const w = working[id];
         Object.keys(w.after).forEach(loc => {
-          if (w.after[loc] < 0 && w.after[loc] !== (w.before[loc] || 0)) wentNegative.push(`${w.item.name} (${loc}: ${w.after[loc]})`);
           if (w.after[loc] === 0) delete w.after[loc];
         });
         tx.update(db.collection('items').doc(id), locationsUpdatePayload(w.after));
@@ -7415,14 +7901,18 @@ async function completeJobOnce() {
       }
       for (const ji of deductLines) {
         const w = working[ji.id]; if (!w) continue;
-        tx.set(db.collection('myActions').doc(), { type: 'job', itemId: ji.id, itemName: w.item.name, location: ji.location || vanLocation, qty: ji.qty, job: completedAddress,
-          performedBy: currentUser.name, ts: firebase.firestore.FieldValue.serverTimestamp(), corrected: false, isTestData: !!currentUser?.isTester });
+        // One entry per place it came from, so Correct an Entry puts it back in the right place
+        for (const t of takenByLine.get(ji)) {
+          tx.set(db.collection('myActions').doc(), { type: 'job', itemId: ji.id, itemName: w.item.name, location: t.location, qty: t.qty, job: completedAddress,
+            performedBy: ji.addedBy || currentUser.name, ts: firebase.firestore.FieldValue.serverTimestamp(), corrected: false, isTestData: !!currentUser?.isTester });
+        }
       }
       // Save completed job — items holds every line (delivery + used) so job
       // reports and material costs include deliveries.
       tx.update(jobRef, {
         address: completedAddress,
         items: allLines,
+        itemsBy: firebase.firestore.FieldValue.delete(), // now all in items, each with who added it
         vanLocation,
         status: 'completed',
         isTestData: !!currentUser?.isTester,
@@ -7435,7 +7925,7 @@ async function completeJobOnce() {
     try { if (localStorage.getItem(lastJobKey()) === completedJobId) localStorage.removeItem(lastJobKey()); } catch(e) {}
     // Closed: take it off the screen now so it can't be completed twice,
     // even if the leftover box below is dismissed.
-    jobActive = false; jobDraftId = null; jobItems = []; jobDeliveryItems = []; jobAddress = '';
+    jobActive = false; jobDraftId = null; jobItems = []; jobOtherLines = []; jobEarlierDelivered = {}; jobDeliveryItems = []; jobAddress = '';
     showJobView();
 
     if (!currentUser?.isTester) {
@@ -7444,10 +7934,10 @@ async function completeJobOnce() {
     }
 
     setSync('ok');
-    if (wentNegative.length) {
-      toast(`Job completed — ${wentNegative.length} item(s) went negative, flagged for review`, 'error');
-      console.warn('Went negative:', wentNegative);
-      if (!currentUser?.isTester) await logAction('edit', `Negative stock from job: ${completedAddress}`, `${currentUser.name}'s job took these below zero — needs restocking or correcting: ${wentNegative.join(', ')}`);
+    if (fromYard.length && !currentUser?.isTester) await logAction('edit', `Yard stock used for job: ${completedAddress}`, `${currentUser.name} said these came from the Yard: ${fromYard.join(', ')}`);
+    if (flags.length) {
+      toast(`Job completed. The office has been told about ${flags.length} item(s)`, 'info');
+      await raiseStockFlags(completedAddress, flags);
     } else {
       toast('Job complete! Now allocate any leftover stock.', 'success');
     }
@@ -7457,6 +7947,11 @@ async function completeJobOnce() {
     openJobLeftoverModal(allLines, completedAddress, completedJobId);
 
   } catch(e) {
+    if (e && e.jobChanged) {
+      setSync('ok'); toast('Something was just added to this job. Nothing has been taken off. Check the list, then complete it again.', 'error');
+      if (jobDraftId === completedJobId) { subscribeCurrentJob(completedJobId); openJob(completedJobId); }
+      return;
+    }
     if (e && e.alreadyDone) { setSync('ok'); toast('This job has already been completed — no stock taken off again', 'info'); closeCurrentJobLocal(); return; }
     setSync('err');
     if (jobDraftId === completedJobId) subscribeCurrentJob(completedJobId);
@@ -7692,7 +8187,7 @@ function printJobReport() {
   </style></head><body>
   <div class="header-row">
     <div><h1>Job Report</h1></div>
-    <div class="company">Rachel's Heat Pump Materials</div>
+    <div class="company">Hohm Stock</div>
   </div>
   <div class="meta">
     <strong>${job.address}</strong><br>
@@ -7748,7 +8243,7 @@ async function renderDeliveriesPage() {
   // Show New Order button immediately for admins — don't wait for data
   const btn = document.getElementById('newOrderBtn');
   if (btn) btn.style.display = currentUser?.role === 'admin' ? 'inline-block' : 'none';
-  await Promise.all([renderPendingDeliveries(), renderConfirmedDeliveries()]);
+  await Promise.all([loadStockFlags(), renderPendingDeliveries(), renderConfirmedDeliveries()]);
 }
 
 async function renderPendingDeliveries() {
@@ -7806,7 +8301,7 @@ function deliveryCard(id, d, confirmed) {
     ${confirmed
       ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <div style="font-size:10px;color:#4a6880">Confirmed by ${d.confirmedBy||'?'} · ${confirmedStr}</div>
-          ${d.photos?.length ? `<button class="btn btn-outline" style="padding:3px 8px;font-size:11px" onclick='viewDeliveryPhotos(${JSON.stringify(d.photos||[])}, ${JSON.stringify(d.customerAddress||"")})'>📷 ${d.photos.length} photo${d.photos.length!==1?'s':''}</button>` : ''}
+          ${d.photos?.length ? `<button class="btn btn-outline" style="padding:3px 8px;font-size:11px" data-photos="${escJobHtml(JSON.stringify(d.photos))}" data-address="${escJobHtml(d.customerAddress||'')}" onclick="viewDeliveryPhotos(JSON.parse(this.dataset.photos), this.dataset.address)">📷 ${d.photos.length} photo${d.photos.length!==1?'s':''}</button>` : ''}
         </div>`
       : `<div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="btn btn-primary" style="padding:7px 14px;font-size:12px;background:linear-gradient(135deg,#1a8a4a,#147a3e)" onclick="openConfirmCollection('${id}')">✅ Confirm Collection</button>
@@ -8007,7 +8502,7 @@ async function editDelivery(id) {
     // Swap save button to update
     const btn = document.querySelector('#newDeliveryModal .btn-primary');
     btn.textContent = 'Update Order';
-    btn.onclick = async () => {
+    btn.onclick = guardSave('newDeliveryModal', async () => {
       const customerAddress = document.getElementById('del-customer-address').value.trim();
       const validItems = deliveryItemRowData.filter(r=>r.itemId&&r.qty>0);
       if (!customerAddress||!validItems.length){document.getElementById('deliveryErr').style.display='block';return;}
@@ -8028,7 +8523,7 @@ async function editDelivery(id) {
         setSync('ok'); closeModal('newDeliveryModal'); toast('Order updated','success'); renderDeliveriesPage();
         btn.textContent='Create Order'; btn.onclick=saveDelivery;
       } catch(e){setSync('err');toast('Update failed: '+e.message,'error');}
-    };
+    });
     document.getElementById('newDeliveryModal').classList.add('open');
   } catch(e){toast('Load failed: '+e.message,'error');}
 }
@@ -8133,6 +8628,7 @@ function rebuildColLocationRows() {
 }
 
 function addConfirmExtraRow() {
+  if (!canAddGoods()) return;
   const idx = confirmColExtras.length;
   confirmColExtras.push({itemId:'', name:'', qty:1});
   const el = document.getElementById('confirmColExtraRows');
@@ -8202,6 +8698,8 @@ function resolveDeliveryJobChoice(d, jobs, collector) {
     const pref = matches.find(j => j.engineerName === d.assignedTo) || matches.find(j => j.engineerName === collector) || matches[0];
     return pref.id;
   }
+  const near = jobs.filter(j => similarJobAddress(j.address, d.customerAddress));
+  if (near.length === 1) return near[0].id; // shown on screen, can be changed
   if (LOCATIONS.some(l => normJobAddress(l) === normJobAddress(d.customerAddress))) return '__STOCK__';
   return d.customerAddress ? '__NEW__' : '__STOCK__';
 }
@@ -8211,7 +8709,7 @@ async function fillConfirmColJobSelect(d) {
   const sel = document.getElementById('confirmColJob');
   const addr = d.customerAddress || '';
   let html = confirmColOpenJobs.map(j => `<option value="${j.id}">${escJobHtml(j.address)} — ${escJobHtml(j.engineerName || '?')}'s job</option>`).join('');
-  if (addr) html += `<option value="__NEW__">+ Start a new job at ${escJobHtml(addr)}</option>`;
+  if (addr && !confirmColOpenJobs.some(j => sameJobAddress(j.address, addr))) html += `<option value="__NEW__">+ Start a new job at ${escJobHtml(addr)}</option>`;
   html += `<option value="__STOCK__">Not for a job — put it into stock</option>`;
   sel.innerHTML = html;
   sel.value = resolveDeliveryJobChoice(d, confirmColOpenJobs, currentUser?.name);
@@ -8273,6 +8771,7 @@ async function confirmCollection() {
 
   if (!assignments.length) { toast('Nothing to confirm — all quantities are 0', 'error'); return; }
   if (assignments.some(a=>!a.location)) {
+    document.getElementById('confirmColErr').textContent = 'Please select a location for every item.';
     document.getElementById('confirmColErr').style.display='block'; return;
   }
   document.getElementById('confirmColErr').style.display='none';
@@ -8422,7 +8921,7 @@ async function submitJobLeftover() {
 
 function resetJobState() {
   unsubscribeCurrentJob();
-  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobDeliveryItems = [];
+  jobActive = false; jobDraftId = null; jobAddress = ''; jobItems = []; jobOtherLines = []; jobEarlierDelivered = {}; jobDeliveryItems = [];
   jobListView = false;
   pendingJobCompletionData = null;
   const setup = document.getElementById('jobSetupSection');
@@ -8484,6 +8983,15 @@ async function uploadDeliveryPhotos(deliveryId) {
 const _origConfirmCollection = confirmCollection;
 confirmCollection = async function() {
   if (confirmColBusy) return; // stop a double tap confirming twice
+  // Engineers confirm what was ordered, or less. More than that is adding goods.
+  if (currentUser?.role !== 'admin') {
+    const over = currentConfirmItems.find((it, i) => (parseInt(document.getElementById('colqty-' + i)?.value) || 0) > Number(it.qty));
+    if (over) {
+      const err = document.getElementById('confirmColErr');
+      err.textContent = `Only ${over.qty} × ${over.name} ordered. If you got more, confirm ${over.qty} and tell the office about the rest.`;
+      err.style.display = 'block'; return;
+    }
+  }
   confirmColBusy = true;
   try {
   // Upload photos first, then call original
@@ -8511,10 +9019,10 @@ confirmCollection = async function() {
 function viewDeliveryPhotos(photos, address) {
   if (!photos || !photos.length) { toast('No photos for this order', 'info'); return; }
   const overlay = document.createElement('div');
-  overlay.className = 'overlay active';
+  overlay.className = 'overlay open';
   overlay.style.cssText = 'z-index:9999';
   overlay.innerHTML = `<div class="modal" style="max-width:500px;max-height:90vh;overflow-y:auto">
-    <h2 style="font-size:14px;margin-bottom:12px">📷 Photos — ${address}</h2>
+    <h2 style="font-size:14px;margin-bottom:12px">📷 Photos — ${escJobHtml(address)}</h2>
     <div style="display:flex;flex-direction:column;gap:10px">
       ${photos.map((url,i) => `
         <div>
@@ -8527,7 +9035,6 @@ function viewDeliveryPhotos(photos, address) {
     </div>
     <button class="btn btn-outline" style="margin-top:14px;width:100%;padding:9px" onclick="this.closest('.overlay').remove()">Close</button>
   </div>`;
-  overlay.onclick = e => { if (e.target === overlay) overlay.remove(); };
   document.body.appendChild(overlay);
 }
 
@@ -8539,8 +9046,72 @@ closeModal = function(id) {
     const prev = document.getElementById('colPhotoPreview');
     if (prev) prev.innerHTML = '';
   }
+  unsavedModals.delete(id);
   _origCloseModal(id);
 };
+
+// ── Don't lose what's been entered, don't save twice ──
+// Windows where something is typed in: Cancel asks first if anything was changed.
+const ENTRY_MODALS = ['correctActionModal','unregItemModal','newDeliveryModal','confirmCollectionModal',
+  'jobLeftoverModal','itemModal','useStockModal','transferModal','adjustModal','returnStockModal','addUserModal','stockFlagModal'];
+const unsavedModals = new Set();
+const savesRunning = new Map(); // window id -> marker for the save in progress
+function markUnsaved(id) { if (ENTRY_MODALS.includes(id)) unsavedModals.add(id); }
+['input','change'].forEach(type => document.addEventListener(type, e => {
+  const win = e.target.closest?.('.overlay');
+  if (win) markUnsaved(win.id);
+}, true));
+
+// Runs a save once at a time: a second tap while it is still going is ignored.
+function guardSave(id, fn) {
+  return async function(...args) {
+    if (savesRunning.has(id)) { toast('Still saving — please wait', 'info'); return; }
+    const marker = {};
+    savesRunning.set(id, marker);
+    try { return await fn.apply(this, args); }
+    finally { if (savesRunning.get(id) === marker) savesRunning.delete(id); }
+  };
+}
+saveDelivery = guardSave('newDeliveryModal', saveDelivery);
+confirmCollection = guardSave('confirmCollectionModal', confirmCollection);
+submitJobLeftover = guardSave('jobLeftoverModal', submitJobLeftover);
+saveItem = guardSave('itemModal', saveItem);
+confirmUseStock = guardSave('useStockModal', confirmUseStock);
+confirmTransfer = guardSave('transferModal', confirmTransfer);
+confirmAdjust = guardSave('adjustModal', confirmAdjust);
+confirmReturnStock = guardSave('returnStockModal', confirmReturnStock);
+confirmCorrectAction = guardSave('correctActionModal', confirmCorrectAction);
+confirmUnregisteredItem = guardSave('unregItemModal', confirmUnregisteredItem);
+confirmDelete = guardSave('deleteModal', confirmDelete);
+saveUser = guardSave('addUserModal', saveUser);
+applyManualInvoiceToStock = guardSave('manualInvoice', applyManualInvoiceToStock);
+applyCatalogImport = guardSave('importCatalogModal', applyCatalogImport);
+applyDuplicateCleanup = guardSave('dupCleanupModal', applyDuplicateCleanup);
+applyOneDriveSync = guardSave('odSyncReviewModal', applyOneDriveSync);
+applyExcelBackfill = guardSave('excelBackfillModal', applyExcelBackfill);
+applyStockTakeSheet = guardSave('stSheetReviewModal', applyStockTakeSheet);
+saveStockFlag = guardSave('stockFlagModal', saveStockFlag);
+startJob = guardSave('startJob', startJob);
+confirmScanUse = guardSave('scanActionModal', confirmScanUse);
+confirmScanAdd = guardSave('scanActionModal', confirmScanAdd);
+
+// Cancel / Close / Skip buttons: check before throwing anything away. Runs before
+// the button's own action, and only stops it if the person chooses to stay.
+document.addEventListener('click', e => {
+  const btn = e.target.closest?.('.overlay button');
+  if (!btn || !/^(Cancel|Close|Skip|Back to Scanner)/.test(btn.textContent.trim())) return;
+  const id = btn.closest('.overlay').id;
+  if (!(btn.getAttribute('onclick') || '').includes(`closeModal('${id}')`)) return;
+  let ok = true;
+  if (savesRunning.has(id)) {
+    // Not a hard block: with no signal a save can wait a long time.
+    ok = confirm('This is still saving. Close anyway?\n\nIt may still go through, so check the Log before entering it again.');
+    if (ok) savesRunning.delete(id);
+  } else if (unsavedModals.has(id)) {
+    ok = confirm("Close without saving? What you've entered will be lost.");
+  }
+  if (!ok) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
 
 // ════════════════════════════════════════
 //  HELP / HOW-TO GUIDES
@@ -8553,7 +9124,7 @@ const HELP_GUIDES = [
       { text: 'Open the Deliveries tab', sub: 'Find the order under "Awaiting Collection"' },
       { text: 'Tap "Confirm Collection" on that order' },
       { text: 'Check the quantities', sub: 'Edit any number if what arrived is different to what was ordered', decision: 'Got less than ordered? Change the "Got" number to what actually arrived — you can order the rest another time.' },
-      { text: 'Add any extra items', sub: 'Anything picked up that wasn\'t on the original order — use "+ Add Extra Item"' },
+      { text: 'Picked up anything that wasn\'t on the order?', sub: 'Tell the office and send them the receipt. Only they can add goods' },
       { text: 'Check the job shown under "Goes onto job"', sub: 'It is picked for you from the order — change it only if it is wrong', decision: 'Not for a job? Pick "Not for a job — put it into stock" and choose a location for each item. Only some of it for stock? Tap "Some of it is going into stock instead?"' },
       { text: 'Add a photo of the delivery note / receipt (optional but recommended)' },
       { text: 'Tap "Confirm — Assign to Job"', sub: 'Everything goes straight onto the job — nothing else to log. The order moves to "Recently Confirmed"' }
@@ -8563,13 +9134,14 @@ const HELP_GUIDES = [
     icon: '🔧', title: 'Using Stock On a Job (Job Mode)', role: 'engineer',
     steps: [
       { text: 'Open the Job tab' },
-      { text: 'Type the address and tap "Start Job"', sub: 'Your open jobs come back by themselves — they stay open until you complete them, however long the job takes' },
-      { text: 'Items from deliveries appear on the job automatically', sub: 'Marked 📦 FROM DELIVERY — you don\'t need to scan them' },
-      { text: 'Scan or search each item as you use it', sub: 'Tap "Start Camera" to scan, or type the item name' },
+      { text: 'Type the address and tap "Start Job"', sub: 'If someone already has that job open you join it, so everything is on one job. Your open jobs come back by themselves — they stay open until you complete them, however long the job takes' },
+      { text: 'Items from deliveries appear on the job automatically', sub: 'Marked 📦 DELIVERED TO JOB — you don\'t need to scan them' },
+      { text: 'Scan or search each item you take from the van or the Yard', sub: 'Then tap where you took it from. Don\'t add things that were delivered to the job' },
       { text: 'Add it to the Items Used list with the right quantity' },
       { text: 'Repeat for every item used on the job' },
       { text: 'Need a different job? Tap "☰ My Jobs / New Job"', sub: 'The job stays open — you can come back to it any time' },
-      { text: 'When the job is finished, tap "Complete Job & Deduct Stock"', decision: 'Got leftover stock from the job? You\'ll be asked where to put it back — fill in a location, or tap "Skip" if there\'s nothing left over.' }
+      { text: 'When the whole job is finished and nobody is going back, tap "Complete Job & Deduct Stock"', decision: 'Got leftover stock from the job? You\'ll be asked where to put it back — fill in a location, or tap "Skip" if there\'s nothing left over.' },
+      { text: 'Picked something up from a supplier?', sub: 'Send the office the receipt straight away so they can upload it. If it is not in the app when you close the job, you will be asked where it came from' }
     ]
   },
   {
@@ -8578,11 +9150,11 @@ const HELP_GUIDES = [
       { text: 'Open the Scan tab' },
       { text: 'Tap "Start Camera"' },
       { text: 'Point the camera at the item\'s barcode label' },
-      { text: 'Choose what to do with the item', sub: '"Use Stock", "Add Stock", "View Item", or "Print Label"', decision: 'Barcode not found? The item either doesn\'t have a barcode yet, or isn\'t in the app. Go to Admin and use the "⚠ Missing barcode" filter to check, or add it as a new item.' }
+      { text: 'Choose what to do with the item', sub: '"Use Stock" or "View Item". Adding stock is for the office only', decision: 'Barcode not found? The item either doesn\'t have a barcode yet, or isn\'t in the app. Go to Admin and use the "⚠ Missing barcode" filter to check, or add it as a new item.' }
     ]
   },
   {
-    icon: '🧾', title: 'Logging a Supplier Invoice', role: 'both',
+    icon: '🧾', title: 'Logging a Supplier Invoice', role: 'admin',
     steps: [
       { text: 'Open the Invoice tab' },
       { text: 'Fill in the supplier, invoice number, and site address if relevant', sub: 'All optional except the items' },
